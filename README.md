@@ -59,8 +59,7 @@ When the server starts, o-link checks for a newer version and prints a notice in
 
 The automatic download cannot create new folders. When a release adds folders, it prints `this release must be installed manually` and changes nothing.
 
-- **On 1.12.0 or newer:** 1.12.1 to 1.13.0 add no folders, so the automatic download applies them. Without `AutoDownloadUpdates`, install it by hand as below.
-- **On 1.11.0 or older:** 1.12.0 added 14 folders, so install by hand once. That takes you straight to the latest version.
+- **On 1.13.0 or older:** the release after 1.13.0 that adds the police records namespace (`olink.mdt`) also adds three folders: `modules/mdt`, `modules/mdt/_default` and `modules/mdt/oxide-police`. Install it by hand once. That takes you straight to the latest version, including the 14 folders 1.12.0 added if you are on 1.11.0 or older.
 
 To install by hand:
 
