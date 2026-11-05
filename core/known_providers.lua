@@ -92,6 +92,7 @@ OxideKnownProviders = {
     ['oxide-needs'] = 'needs',
     ['oxide-notify'] = 'notify',
     ['oxide-phone'] = 'phone',
+    ['oxide-police'] = 'mdt',
     ['oxide-progressbar'] = 'progressbar',
     ['oxide-tablet'] = 'tablet',
     ['oxide-target'] = 'target',

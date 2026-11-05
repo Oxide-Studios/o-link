@@ -63,6 +63,7 @@ server_scripts {
     'modules/phone/**/server.lua',
     'modules/clothing/**/server.lua',
     'modules/dispatch/**/server.lua',
+    'modules/mdt/**/server.lua',
     'modules/doorlock/**/server.lua',
     'modules/housing/**/server.lua',
     'modules/housing/server.lua',

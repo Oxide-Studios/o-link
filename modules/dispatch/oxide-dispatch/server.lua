@@ -91,6 +91,17 @@ olink._register('dispatch', {
         return success, err
     end,
 
+    ---Change an open alert in place; `coords` moves it, blip included, for every recipient.
+    ---@param alertId integer
+    ---@param fields { coords?: vector3|table, priority?: integer, title?: string, message?: string, street?: string, vehicle_plate?: string }
+    ---@return boolean, string[]|string|nil appliedFieldsOrReason
+    UpdateAlert = function(alertId, fields)
+        if not isStarted() then return false, 'unavailable' end
+        local ok, success, result = pcall(function() return res:UpdateAlert(alertId, fields) end)
+        if not ok then return false, 'unavailable' end
+        return success, result
+    end,
+
     ---Persist a callsign to character metadata.
     ---@param src integer
     ---@param callsign string

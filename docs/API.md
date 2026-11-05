@@ -618,14 +618,33 @@ The oxide-dispatch adapter at [`../modules/dispatch/oxide-dispatch/(server|clien
 | `StopResponding(alertId, src)` | `alertId: integer, src: number` | `boolean` | |
 | `UpdateResponderStatus(alertId, src, status)` | `alertId: integer, src: number, status: string` | `boolean` | |
 | `CloseAlert(alertId, src?, reason?)` | `alertId: integer, src?: number, reason?: string` | `boolean, string?` | |
+| `UpdateAlert(alertId, fields)` | `alertId: integer, fields: { coords?, priority?, title?, message?, street?, vehicle_plate? }` | `boolean, string[]\|string` | Change an open alert in place, for example to follow a moving target. `coords` (`vector3` or `{ x, y, z }`) moves the alert and its blip for every recipient. `true` and the applied field names, or `false` and `'not_found'`, `'invalid_fields'`, `'invalid_coords'`, `'no_fields'` or `'unavailable'`. Only `oxide-dispatch` implements it; every other backend returns `false`, so close the alert and create a new one there |
 
 ### Client-side events (subscribe to these to react to live alert changes)
 
 | Event | Args | Description |
 |-------|------|-------------|
 | `olink:client:dispatch:alertCreated` | `(alert)` | New alert dispatched to your job |
-| `olink:client:dispatch:alertUpdated` | `(alert)` | Responder attached / status change |
+| `olink:client:dispatch:alertUpdated` | `(alert)` | Responder attached / status change, or `UpdateAlert` changed it (including `coords`) |
 | `olink:client:dispatch:alertClosed` | `(alertId, reason)` | Alert closed (`'closed'` or `'expired'`) |
+
+## Module: mdt (server only)
+
+Police records written by another resource with no officer behind it: a fingerprint left at a
+scene, a case opened for a crime, entries added as it unfolds, and evidence logged to the case.
+Cases, entries and evidence appear in the police MDT like ones officers create.
+
+The oxide-police adapter at [`../modules/mdt/oxide-police/server.lua`](../modules/mdt/oxide-police/server.lua) registers immediately at o-link load time and gates per-call on `GetResourceState`. Without a police records resource the `_default` adapter and the stubs return `false`, so a caller logs once and carries on. Gate on the return value, not on `olink.supports('mdt')`. `Config.Overrides.Mdt` forces a provider.
+
+| Function | Args | Returns | Description |
+|----------|------|---------|-------------|
+| `GetResourceName()` | | `string` | `'oxide-police'`, `'_default'`, or `'none'` |
+| `AddFingerprint(src, coords?, metadata?)` | `src: number, coords: vector3\|table\|nil, metadata: table\|nil` | `string\|false` | Leave a fingerprint of `src`'s own character at `coords` (within 10 m of their ped; `nil` drops it at the ped) for officers to find and collect with their usual tools. `metadata` only fills keys the print does not set, for example `{ case = caseNumber, scene = 'Fleeca Alta' }`. Returns the evidence id. oxide-police keeps world evidence in memory, so prints expire and a restart loses uncollected ones |
+| `CreateCase(data)` | `data: { title, narrative, department?, author? }` | `string\|false, string?` | Open a case. `title` up to 200 characters, `narrative` required, `department` a police department name or id (default: the police resource's own setting for automatic cases), `author` up to 100 characters (default `System`). Returns the case number, or `false, reason` |
+| `AddCaseEntry(caseNumber, content, author?)` | `caseNumber: string, content: string, author: string\|nil` | `boolean, string?` | Add a text entry to a case. `true`, or `false, reason` |
+| `AddCaseEvidence(caseNumber, evidence)` | `caseNumber: string, evidence: { kind, label, data?, author? }` | `number\|false, string?` | Log evidence with no physical item to the case's registry. `kind` is `'cctv'`, `'serial'` or `'note'`, `label` up to 100 characters, `data` a table of plain values stored with the row (`weapon`, `plate`, `model` and `name` show as details in oxide-police's registry; `char_id` links the row to that person's profile). Returns the registry row id, or `false, reason` |
+
+Reasons from oxide-police: `unavailable` (not running, or an older version without these exports), `not_ready`, `module_disabled` (its MDT Reports tab is off), `unknown_department`, `case_not_found`, `insert_failed`, and `invalid_*` for a bad argument.
 
 ## Module: weather (server + client, API v2)
 
@@ -889,6 +908,7 @@ These namespaces are present in the current implementation and load through the 
 | `banking` | server | 9 |
 | `clothing` | shared + server + client | 7 |
 | `dispatch` | server + client | 16 |
+| `mdt` | server | 2 |
 | `doorlock` | server + client | 4 |
 | `housing` | server + client | 5 |
 | `bossmenu` | server + client | 3 |

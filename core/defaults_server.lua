@@ -250,7 +250,7 @@ stub('clothing', {
 stub('dispatch', {
     'GetResourceName',
     'CreateAlert', 'CivilianCall', 'GetActiveAlerts', 'GetAlert', 'RespondToAlert',
-    'StopResponding', 'UpdateResponderStatus', 'CloseAlert',
+    'StopResponding', 'UpdateResponderStatus', 'CloseAlert', 'UpdateAlert',
     'SetCallsign', 'SetOfficerStatus', 'GetOfficerStatus', 'TriggerPanic',
 }, {
     GetResourceName = 'none',
@@ -259,10 +259,22 @@ stub('dispatch', {
     StopResponding = false,
     UpdateResponderStatus = false,
     CloseAlert = false,
+    UpdateAlert = false,
     SetCallsign = false,
     SetOfficerStatus = false,
     GetOfficerStatus = function() return nil end,
     TriggerPanic = false,
+})
+
+-- Police records written by other resources: fingerprints, cases, case entries and evidence.
+stub('mdt', {
+    'GetResourceName', 'AddFingerprint', 'CreateCase', 'AddCaseEntry', 'AddCaseEvidence',
+}, {
+    GetResourceName = 'none',
+    AddFingerprint = false,
+    CreateCase = false,
+    AddCaseEntry = false,
+    AddCaseEvidence = false,
 })
 
 stub('doorlock', {

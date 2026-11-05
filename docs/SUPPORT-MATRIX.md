@@ -120,7 +120,8 @@ Direct `lib.addRadialItem(...)` calls are not intercepted.
 | `banking` | server | `fd_banking`, `kartik-banking`, `okokBanking`, `oxide-banking`, `qb-banking`, `renewed-banking`, `tgg-banking`, `tgiann-bank`, `wasabi_banking` |
 | `phone` | server + client | `_default`, `gksphone`, `lb-phone`, `okokPhone`, `oxide-phone`, `qb-phone`, `qs-smartphone` (V3 + Lite), `qs-smartphone-pro`, `yseries` (per-function support below) |
 | `clothing` | shared + server + client | `esx_skin`, `fivem-appearance`, `illenium-appearance`, `oxide-clothing`, `qb-clothing`, `rcore_clothing` |
-| `dispatch` | server + client | `_default`, `bub-mdt`, `cd_dispatch`, `emergencydispatch`, `fd_dispatch`, `kartik-mdt`, `lb-tablet`, `linden_outlawalert`, `origen_police`, `oxide-dispatch`, `piotreq_gpt`, `ps-dispatch`, `qs_dispatch`, `redutzu-mdt`, `tk_dispatch`, `wasabi_mdt` |
+| `dispatch` | server + client | `_default`, `bub-mdt`, `cd_dispatch`, `emergencydispatch`, `fd_dispatch`, `kartik-mdt`, `lb-tablet`, `linden_outlawalert`, `origen_police`, `oxide-dispatch`, `piotreq_gpt`, `ps-dispatch`, `qs_dispatch`, `redutzu-mdt`, `tk_dispatch`, `wasabi_mdt`. Server `UpdateAlert` (move an open alert) is `oxide-dispatch` only |
+| `mdt` | server | `_default` (returns `false`), `oxide-police`. Fingerprints, cases, case entries and case evidence written by another resource with no officer |
 | `doorlock` | server + client | `doors_creator`, `ox_doorlock`, `qb-doorlock`, `rcore_doorlock` |
 | `housing` | server + client | `bcs-housing`, `esx_property`, `ps-housing`, `qb-apartments` (+ `qb-houses`), `qbx_properties` |
 | `bossmenu` | server + client | `esx_society`, `qb-management`, `qbx_management` |
