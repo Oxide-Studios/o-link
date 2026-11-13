@@ -307,7 +307,7 @@ Registered from [`../modules/vehicles/properties/client.lua`](../modules/vehicle
 
 ## Module: placement (client only)
 
-Registered from [`../modules/placement/client.lua`](../modules/placement/client.lua).
+Registered from [`../modules/placement/client.lua`](../modules/placement/client.lua) (the builders as they have always run, the overlay markers and the screens), with hand mode and the newer builders beside it: [`keys.lua`](../modules/placement/keys.lua) (key layouts), [`surface.lua`](../modules/placement/surface.lua) (mounting math), [`freecam.lua`](../modules/placement/freecam.lua) (the free camera), [`hand.lua`](../modules/placement/hand.lua), [`hold.lua`](../modules/placement/hold.lua) and [`pick.lua`](../modules/placement/pick.lua) (hand mode), [`line.lua`](../modules/placement/line.lua) (`Line`) and [`path.lua`](../modules/placement/path.lua) (`Path`, and `Polygon` in hand mode).
 
 In-world placement builder for admin/editor tools (coordinate capture, ghost-preview entity placement, polygon zone authoring). **Await-style — each builder blocks until the admin confirms/cancels and returns the captured value** (a Lua callback argument can't marshal across the o-link VM boundary). Call from a coroutine/callback thread; the consumer manages its own NUI focus around the call — except during the fine-tune gizmo, where o-link briefly takes and always restores NUI focus itself.
 
@@ -319,24 +319,31 @@ Colors — every color the builders draw comes from a palette, resolved once at 
 
 | Role | Draws | `default` | `colorblind` |
 |------|-------|-----------|--------------|
-| `Marker` | Coord sphere + dot, GhostPed ground ring, GhostScreen quad, Entity outline, ped ground ring and markers, Polygon points/edges/fill, screen resize handles, `SetMarkers` color when none is given | 232, 176, 68 (amber) | 240, 228, 66 (yellow) |
+| `Marker` | Coord sphere + dot, GhostPed ground ring, GhostScreen quad, Entity outline, ped ground ring and markers, Polygon points/edges/fill, screen resize handles, `SetMarkers` color when none is given; in hand mode the held point, Line and Path lines and points, Polygon corners, and the outline of a map object `adopt` offers | 232, 176, 68 (amber) | 240, 228, 66 (yellow) |
 | `Valid` | GhostObject outline where it can be placed | 80, 220, 120 (green) | 86, 180, 233 (sky blue) |
 | `Invalid` | GhostObject outline out of `maxDistance` or off a snap point with `snapOnly` | 230, 70, 70 (red) | 213, 94, 0 (vermillion) |
-| `Selected` | Selected Polygon point | 255, 220, 0 | 204, 121, 167 (reddish purple) |
-| `Cursor` | Polygon freecam aim point | 0, 200, 255 | 0, 200, 255 |
+| `Selected` | Selected Polygon point; in hand mode the line to the held point, a Line stack's next line, and the aimed or carried Polygon corner | 255, 220, 0 | 204, 121, 167 (reddish purple) |
+| `Cursor` | Polygon freecam aim point, and the aim point of Polygon in hand mode | 0, 200, 255 | 0, 200, 255 |
 | `AxisX` / `AxisY` / `AxisZ` | Fine-tune gizmo axes | 235, 70, 60 / 80, 210, 70 / 80, 140, 255 | 213, 94, 0 / 86, 180, 233 / 255, 255, 255 |
 
 `colorblind` uses the Okabe-Ito colors, so the valid/invalid outline and the X/Y axes differ in brightness as well as hue and stay distinguishable under protanopia, deuteranopia and tritanopia.
 
 | Function | Args | Returns | Description |
 |----------|------|---------|-------------|
-| `Coord(opts?)` | `opts?: { initialCoords? }` | `{x,y,z}\|nil` | Raycast point picker (no preview entity). Aim marker is a translucent sphere + center dot on the hit point |
-| `Entity()` | | `{x,y,z,w}\|nil` | Raycast entity picker — the entity under the crosshair highlights with an outline (a ped gets a ring on the ground instead, because an outline on a ped crashes the game client); LMB snaps to its center (returns the entity origin + heading). For points that belong to a prop/ped/vehicle already in the world (stashes, doors, machines). No fine-tune gizmo — LMB select, RMB/ESC cancel |
-| `GhostPed(opts)` | `opts: { model, initialHeading?, anim?, zOffset? }` | `{x,y,z,w}\|nil` | Place a translucent ghost ped; `w` = heading. `anim = { dict, clip }` previews a looped pose with **per-frame pelvis compensation** — the visible body (not the ped origin) stays centered on the aim point, and the RETURNED coords are the compensated entity transform (replay via `TaskPlayAnim` + `SetEntityCoordsNoOffset` at those coords to reproduce the preview). Without `anim`, coords are the raw surface hit (preview lifted `zOffset`, default 1.0) |
-| `GhostVehicle(opts)` | `opts: { model, initialHeading? }` | `{x,y,z,w}\|nil` | Place a translucent ghost vehicle; `w` = heading |
-| `GhostObject(opts)` | `opts: { model?, objects?, initialHeading?, zOffset?, maxDistance?, snaps?, snapOnly?, snapRadius? }` | `{x,y,z,w,snap?}\|nil` | Place a translucent ghost prop, or a rigid group of props via `objects = { { model, offset?, rotation?, quat? }, ... }` (`offset` in local metres, `rotation` local degrees applied X then Y then Z, `quat` a local `{x,y,z,w}` that overrides `rotation`). Returns the group anchor (surface hit + `zOffset`) and heading, so spawning each member at `anchor + offset` rotated by `w` reproduces the preview. With `maxDistance`, an anchor farther than that from the player outlines the ghost in the `Invalid` color (red by default) and confirm is ignored. `snaps = { { x, y, z, w, id }, ... }` locks the ghost to the nearest snap point within `snapRadius` (default 0.75m), taking its position and heading, and the result carries that point's `id` as `snap`; with `snapOnly = true` only a snapped position can be confirmed and fine-tune is disabled. Returns `nil` if no model loads |
-| `GhostScreen(opts)` | `opts: { width?, height?, pitch?, zOffset?, initialHeading? }` | `{x,y,z,w,width,height,pitch}\|nil` | Place a translucent quad **centered on the crosshair** — aim directly at where the panel should float. Arrow keys resize while aiming (LSHIFT fine), Ctrl+Scroll tilts (±90°), and the fine-tune gizmo adds draggable gold edge handles for width/height; the chosen size/tilt is returned (`width`/`height`/`pitch` also seed re-picks). The returned `z` is the anchor below the quad center by `zOffset`, so `CreateScreen` with the returned coords/size/pitch + the same `zOffset` reproduces the preview exactly |
-| `Polygon(opts?)` | `opts?: { existing? }` | `{ shape, minZ, maxZ }\|nil` | Freecam polygon zone authoring |
+| `Coord(opts?)` | `opts?: { initialCoords?, heading? }` + [hand mode options](#hand-mode) | `{x,y,z,w?}\|nil` | Raycast point picker (no preview entity). Aim marker is a translucent sphere + center dot on the hit point. `heading` (a number, or `true` to start facing the camera) runs it in hand mode, draws the way the point faces and lets it turn; the answer then carries `w` |
+| `Entity(opts?)` | `opts?:` [hand mode options](#hand-mode) + `types?` | `{x,y,z,w}\|nil` | Raycast entity picker — the entity under the crosshair highlights with an outline (a ped gets a ring on the ground instead, because an outline on a ped crashes the game client); LMB snaps to its center (returns the entity origin + heading). For points that belong to a prop/ped/vehicle already in the world (stashes, doors, machines). No fine-tune gizmo — LMB select, RMB/ESC cancel. In hand mode it aims from the free camera while it flies, `types = { 'object', 'ped', 'vehicle' }` limits what it takes, and the answer also carries `rx`, `ry`, `rz` (rotation order 2) and `model` (the hash) |
+| `GhostPed(opts)` | `opts: { model, initialHeading?, anim?, zOffset? }` + [hand mode options](#hand-mode) | `{x,y,z,w}\|nil` | Place a translucent ghost ped; `w` = heading. `anim = { dict, clip }` previews a looped pose with **per-frame pelvis compensation** — the visible body (not the ped origin) stays centered on the aim point, and the RETURNED coords are the compensated entity transform (replay via `TaskPlayAnim` + `SetEntityCoordsNoOffset` at those coords to reproduce the preview). Without `anim`, coords are the raw surface hit (preview lifted `zOffset`, default 1.0) |
+| `GhostVehicle(opts)` | `opts: { model, initialHeading? }` + [hand mode options](#hand-mode) | `{x,y,z,w}\|nil` | Place a translucent ghost vehicle; `w` = heading |
+| `GhostObject(opts)` | `opts: { model?, objects?, initialHeading?, zOffset?, maxDistance?, snaps?, snapOnly?, snapRadius? }` + [hand mode options](#hand-mode) and `surfaces?`, `mount?`, `rotation?`, `adopt?`, `footGap?`, `marker?` ([GhostObject in hand mode](#ghostobject-in-hand-mode)) | `{x,y,z,w,snap?}\|nil` | Place a translucent ghost prop, or a rigid group of props via `objects = { { model, offset?, rotation?, quat? }, ... }` (`offset` in local metres, `rotation` local degrees applied X then Y then Z, `quat` a local `{x,y,z,w}` that overrides `rotation`). Returns the group anchor (surface hit + `zOffset`) and heading, so spawning each member at `anchor + offset` rotated by `w` reproduces the preview. With `maxDistance`, an anchor farther than that from the player outlines the ghost in the `Invalid` color (red by default) and confirm is ignored. `snaps = { { x, y, z, w, id }, ... }` locks the ghost to the nearest snap point within `snapRadius` (default 0.75m), taking its position and heading, and the result carries that point's `id` as `snap`; with `snapOnly = true` only a snapped position can be confirmed and fine-tune is disabled. Returns `nil` if no model loads |
+| `GhostScreen(opts)` | `opts: { width?, height?, pitch?, zOffset?, initialHeading? }` (never hand mode) | `{x,y,z,w,width,height,pitch}\|nil` | Place a translucent quad **centered on the crosshair** — aim directly at where the panel should float. Arrow keys resize while aiming (LSHIFT fine), Ctrl+Scroll tilts (±90°), and the fine-tune gizmo adds draggable gold edge handles for width/height; the chosen size/tilt is returned (`width`/`height`/`pitch` also seed re-picks). The returned `z` is the anchor below the quad center by `zOffset`, so `CreateScreen` with the returned coords/size/pitch + the same `zOffset` reproduces the preview exactly |
+| `Polygon(opts?)` | `opts?: { existing? }` + [hand mode options](#hand-mode) | `{ shape, minZ, maxZ }\|nil` | Freecam polygon zone authoring. In hand mode it edits corners instead ([Polygon in hand mode](#polygon-in-hand-mode)) |
+| `Line(opts?)` | see [Line](#line) | `{ { from, to }, ... }\|nil` | Two aimed ends make a line; with `stack`, more lines of the same length stack above it at a gap (laser beams, rails, shelves). Always hand mode |
+| `Path(opts?)` | see [Path](#path) | `{ {x,y,z}, ... }\|nil` | Click each point in order (a patrol, a route). Always hand mode |
+| `StartFreecam(opts?)` | `opts?: { x, y, z, rx?, rz?, speed? }` | `boolean` | Start the [free camera](#free-camera) there, or where the gameplay camera is. `false` when it already flies |
+| `StopFreecam(opts?)` | `opts?: { holdFrozen?, instant? }` | `{x,y,z,rx,rz,speed}\|nil` | Land it and answer its last pose. `holdFrozen` leaves the ped frozen for the caller to set down; `instant` cuts back without easing |
+| `GetFreecam()` | | `{x,y,z,rx,rz,speed}\|nil` | Where it is and how it is turned (`rx` pitch, `rz` heading), or `nil` when it is not flying |
+| `SetFreecam(pose)` | `pose: { x, y, z, rx?, rz? }` | `boolean` | Put it there; `GetFreecam` answers the new place in the same frame |
+| `Keys(layout?)` | `layout?: 'default'\|'editor'` | `{ { action, keys, controls, more? }, ... }` | A [key layout](#key-layouts) as plain data, for a caller that draws its own card. An unknown or missing layout answers `default` |
 | `IsActive()` | | `boolean` | Whether a builder is currently running |
 | `Cancel()` | | `nil` | Cancel the active builder (resolves it as `nil`) |
 | `SetMarkers(id, markers)` | `id: string, markers: { coords, color?, label?, scale? }[]` | `boolean` | Replace a named group of persistent overlay markers (ground cylinders + floating labels for editor tools). `coords` accepts `{x,y,z}` or a vector; `color` is `{r,g,b,a?}`. nil/empty markers clears the group |
@@ -351,6 +358,117 @@ Example:
 local coords = olink.placement.GhostPed({ model = 'a_m_y_business_03' })
 if coords then print(coords.x, coords.y, coords.z, coords.w) end
 ```
+
+### Hand mode
+
+A builder runs in hand mode only when its options ask for it: `keys = 'editor'`, `hints = false`, `pinned = true`, Coord's `heading`, or one of GhostObject's `surfaces`, `mount`, `rotation` or `adopt`. Without them every builder runs exactly as described above; `GhostScreen` never runs in hand mode. `Line` and `Path` always do.
+
+In hand mode the held thing follows the aim while the camera stays free, and fine-tuning happens in place instead of in the gizmo: the pin key holds it where it is while the admin looks around, the arrows nudge it 0.10 m along the camera's view (0.01 m with the fine key), PgUp and PgDn raise and lower it 0.05 m (0.01 m), and turning goes in 5° steps (1°). Held keys repeat after 350 ms, then every 60 ms. While the [free camera](#free-camera) flies, the aim leaves from it; otherwise from the gameplay camera. When the ray finds nothing the thing stays where it was (at first, 6 m ahead of the camera). Keys are not read while a NUI page has the mouse, and wait 200 ms after a session starts and after any NUI page lets go of the mouse, so the key that started a session, or that gave the mouse back, is not read twice.
+
+| Option | Type | Does |
+|---|---|---|
+| `keys` | `'editor'` | The [key layout](#key-layouts); without it, the `default` layout |
+| `hints` | `false` | No hint card: the builder sends the [state event](#state-event) instead, so the caller can draw its own card from the same keys |
+| `ray` | `{ flags?, range? }` | What the aim ray hits (shape test flags, default `-1`) and how far (default 200 m) |
+| `start` | `{ x, y, z }` | Where it starts |
+| `pinned` | `true` | It starts pinned at `start` and stays there until moved |
+
+In hand mode `Coord`, `GhostPed` and `GhostVehicle` answer as above (the hit raised by PgUp and PgDn; `GhostPed` with `anim` still answers the compensated transform); `Entity` and `GhostObject` answer more (their rows above, and [GhostObject in hand mode](#ghostobject-in-hand-mode)).
+
+#### Key layouts
+
+Every hand-mode key comes from one table per layout ([`keys.lua`](../modules/placement/keys.lua)); the hint card, the state event and `Keys(layout)` are built from it, so a key on a card is a key the builder reads.
+
+| Action | `editor` | `default` | Folded behind H |
+|---|---|---|---|
+| `confirm` | LMB, ENTER | LMB | |
+| `add` (Line stack, Path, Polygon) | LMB | LMB | |
+| `finish` (Line stack, Path, Polygon) | ENTER | ENTER | |
+| `back` | BACKSPACE (ESC does it too) | BACKSPACE | |
+| `cancel` | none: BACKSPACE backs out | RMB / ESC | |
+| `turn` | Q, E, scroll | Scroll | |
+| `swap` (the map's object or a new prop) | C | C | |
+| `remove` (a Polygon corner) | DELETE | DELETE | |
+| `gap` (Line stack), `height` (Polygon) | PgUp, PgDn | PgUp / PgDn | |
+| `fly` (shown while the free camera flies) | Mouse, WASD | Mouse, WASD | yes |
+| `pin` | F | F | yes |
+| `nudge` | Arrows | ↑↓←→ | yes |
+| `raise` | PgUp, PgDn | PgUp / PgDn | yes |
+| `fine` | ALT | SHIFT | yes |
+| `more` | H | H | |
+
+The `editor` layout never reads TAB, 1 to 5, Z or T, which inventories, radial menus and chat take.
+
+#### State event
+
+With `hints = false` the builder sends the client event `olink:client:placement:state` (a local `TriggerEvent`, plain data) whenever what it would show changes, and `{ active = false, session }` when the session ends. Every session gets a number: a caller that starts the next builder as soon as one answers can tell the previous session's late end event from the new one's.
+
+| Field | In | Meaning |
+|---|---|---|
+| `active` | all | `true`; `false` in the end event |
+| `session` | all, the end event too | The session's number |
+| `builder` | all | `'coord'`, `'ped'`, `'vehicle'`, `'object'`, `'entity'`, `'line'`, `'path'` or `'polygon'` |
+| `phase` | all | `'aim'` (single builders, Entity), `'start'`, `'end'` or `'stack'` (Line), `'points'` (Path), `'corners'`, or `'corner'` while one is carried (Polygon) |
+| `keys` | all | The keys offered now, in layout order: `{ action, keys, label, more? }`; `label` is o-link's own word for it |
+| `more` | all | Whether H shows the folded keys |
+| `pinned`, `raised` | all | Pinned, and how far PgUp and PgDn moved it (m) |
+| `at` | all with a held point | The held point `{ x, y, z }` to the centimetre, so moving less than a centimetre sends nothing new. Not in a Line's stack |
+| `valid` | single builders, Entity | Whether confirming now is accepted |
+| `turns`, `heading` | single builders | Whether turning does something now; the heading to 0.1° |
+| `surface`, `normal` | single builders | `'floor'`, `'wall'` or `'ceiling'`, and the aimed surface's normal |
+| `pan` | GhostObject mounted on a wall | How far turning panned it from straight out (degrees) |
+| `adopt`, `swapped` | GhostObject with `adopt` | `{ entity, model }` of the map object offered; whether C chose a new prop instead |
+| `entity`, `model` | Entity | The entity under the aim and its model hash |
+| `count`, `from`, `fixed`, `gap`, `full` | Line | Lines placed, the start once placed, whether `from` fixed it, the stack's gap, and whether `max` is reached |
+| `count`, `min`, `full` | Path | Points placed, how many it needs, and whether `max` is reached |
+| `count`, `height`, `aimed`, `carrying` | Polygon | Corners, the height, the aimed corner's index, and whether one is carried |
+
+#### GhostObject in hand mode
+
+| Option | Type | Does |
+|---|---|---|
+| `surfaces` | `{ floor?, wall?, ceiling? }` | How the prop sits on each kind of surface (a normal over 0.7 up is a floor, under -0.7 a ceiling, else a wall): `'hit'` (its origin on the aim plus `zOffset`, the default), `'stand'` (its base on the surface: the origin lifted by its model's lower bound), `'foot'` (walls only: standing on the floor below, out from the wall by as much of the prop, turned as it is, as would reach into it, plus `footGap`) or `'mount'` (by `mount`) |
+| `mount` | `{ back, plate, front?, dome? }` | In the model's own axes (x right, y forward, z up): `back` is the direction into the surface it is made to sit against, `plate` the middle of that back face. Mounted, the plate goes on the aim and the back into the surface. On a wall a model whose back lies level stays upright; one whose back is up or down hangs with its `front` down the wall (default front -y). On a floor or a ceiling turning turns its `front`'s level heading; on a wall a model with a `front` (a camera's lens) pans about the vertical through its plate, and one without (a board, a keypad) does not turn there. `dome`: the front sits inside a dome, so when it faces the surface it is mounted on it looks away from it instead |
+| `rotation` | `{ x, y }` | Tilt and roll the prop keeps (degrees, rotation order 2); the heading is what turns |
+| `adopt` | `{ models = { name, ... } }` | Aimed at one of these map objects, the ghost hides and the object is outlined; confirming takes it, and C places a new prop there instead (C again offers the object again) |
+| `footGap` | `number` | Metres between a wall and a `'foot'` prop (default 0.02) |
+| `marker` | `boolean` | With no model that loads (or none given), hold a marker instead of answering `nil` at once. It has no bounds, so `'stand'` and `'foot'` add nothing for its size; `surfaces` and `mount` still apply |
+
+`'stand'` and `'foot'` read the first model's bounds. A group (`objects`) turns and tilts whole about the anchor.
+
+It answers `{ x, y, z, w, rx, ry, rz, surface, normal, stood }`: the transform to spawn it on with `SetEntityRotation(entity, rx, ry, rz, 2)` (`w` is `rz`), the kind of surface it was put on, that surface's normal, and whether it stands on a floor. Taking the map's object (`adopt`) answers that object's own transform and `adopt = { model, entity }` instead; a snap answers `snap` as before.
+
+```lua
+local at = olink.placement.GhostObject({
+    model = 'prop_ld_keypad_01', keys = 'editor', initialHeading = 180.0,
+    surfaces = { floor = 'stand', wall = 'mount', ceiling = 'hit' },
+    mount = { back = { 0.0, 1.0, 0.0 }, plate = { 0.0, 0.001, 0.0 } },
+})
+```
+
+#### Line
+
+`opts = { keys?, hints?, ray?, from?, max?, stack?, existing? }`. Aim and confirm the start, then the end. Without `stack` that one line is the answer. With `stack = { gap = 0.25, min = 0.05, max = 2.0, step = 0.05, fine = 0.01 }` the next line then waits `gap` metres above the last: `add` stacks it, `gap` changes the gap (by `fine` with the fine key), `finish` answers every line placed, `back` takes the last one back, and with none left the first is placed again. `back` on the end goes back to the start, and on the start cancels. `from` fixes the start, so only the end is placed (`back` on it cancels). `max` is how many lines this session may add; more are refused. `existing = { { from, to }, ... }` is drawn faint. Answers `{ { from = { x, y, z }, to = { x, y, z } }, ... }` in the order placed.
+
+#### Path
+
+`opts = { keys?, hints?, ray?, min = 2, max?, loop?, existing? }`. `add` places a point at the aim, `finish` answers the points once there are `min`, `back` takes the last point back and cancels when none is left. `max` refuses more points, `loop` draws the closing edge, and `existing` (a list of points) is drawn faint. Answers `{ { x, y, z }, ... }`.
+
+#### Polygon in hand mode
+
+`existing = { shape | points, minZ, maxZ }` loads an area to edit; points without `z` take the middle of `minZ` and `maxZ`. `max` refuses more corners. `add` on an aimed corner picks it up (it stays pinned where it is when the aimed surface is more than 1 m from it), and `add` again puts it down; `add` anywhere else adds a corner on the nearest edge (the first three go in the order clicked); `remove` deletes the aimed corner; `height` changes the height by 0.25 m (0.05 m with the fine key), from 0.5 m to 50 m, 6 m for a new area; `finish` saves once there are 3 corners; `back` puts a carried corner back, else takes the last change back, and cancels when there is nothing to take back. It answers `{ shape, minZ, maxZ }` as the default builder does: the height centred on the corners' average height.
+
+#### Free camera
+
+`StartFreecam` flies a scripted camera for in-world editors: the mouse looks, W, A, S and D fly along the view, SHIFT flies up and CTRL down, and the scroll wheel sets the speed (0.1 to 10, default 1) unless a hand-mode builder is using it to turn. The player's ped travels a metre under the camera so the world streams where it flies, frozen, without collision and hidden on this screen only. While any NUI page has focus the camera holds still, so a caller's own page can take the mouse and give it back. It keeps flying through builders, so the admin flies while holding something, and every hand-mode builder aims from it; builders not in hand mode still aim from the gameplay camera. It lands when o-link stops or the resource that started it stops.
+
+```lua
+olink.placement.StartFreecam({ x = 0.0, y = 0.0, z = 80.0, rx = -30.0, rz = 90.0 })
+local spot = olink.placement.Coord({ keys = 'editor' })
+local pose = olink.placement.StopFreecam()
+```
+
+Hand mode, the free camera, `Line`, `Path` and `Keys` arrived together. Check for them with `olink.supports('placement.Line')` (or any of the new function names) before passing the new options to an o-link that may be older.
 
 ## Module: notify (server + client)
 

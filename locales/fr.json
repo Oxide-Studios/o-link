@@ -22,6 +22,54 @@
     "colors_server": "couleurs par defaut du serveur",
     "colors_set": "Couleurs de placement definies sur %s.",
     "colors_reset": "Couleurs de placement reinitialisees aux couleurs par defaut du serveur.",
-    "colors_unknown": "Palette inconnue. Utilisez default, colorblind ou reset."
+    "colors_unknown": "Palette inconnue. Utilisez default, colorblind ou reset.",
+    "key": {
+      "place": "placer",
+      "cancel": "annuler",
+      "turn": "tourner",
+      "use_map": "utiliser l'objet de la carte",
+      "new_prop": "nouvel objet a la place",
+      "map_again": "l'objet de la carte",
+      "fly": "voler",
+      "pin": "fixer ici",
+      "follow": "suivre la visee",
+      "nudge": "decaler",
+      "raise": "monter, descendre",
+      "fine": "pas fins",
+      "more": "plus de touches",
+      "fewer": "moins de touches",
+      "select": "choisir",
+      "start": "placer le debut",
+      "end": "placer la fin",
+      "back_start": "retour au debut",
+      "add_next": "ajouter le suivant",
+      "done": "termine",
+      "take_back": "retirer le dernier",
+      "gap": "ecart %.2f m",
+      "add_point": "ajouter un point",
+      "finish": "terminer",
+      "take_back_point": "retirer le dernier point",
+      "add_corner": "ajouter un coin",
+      "pick_corner": "prendre le coin",
+      "drop_corner": "poser le coin",
+      "put_back": "remettre en place",
+      "remove_corner": "supprimer le coin",
+      "height": "hauteur %.2f m",
+      "save": "enregistrer"
+    },
+    "phase": {
+      "aim": "Viser",
+      "pinned": "Fixe",
+      "start": "Debut",
+      "end": "Fin",
+      "stack": "Suivant",
+      "points": "Points",
+      "corners": "Coins"
+    },
+    "brand": {
+      "line": "Ligne",
+      "path": "Trajet",
+      "polygon": "Zone"
+    }
   }
 }

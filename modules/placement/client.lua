@@ -440,8 +440,50 @@ end
 -- (mouse-drag axes to move, scroll rotate, arrow-key nudging with Space step
 -- cycling, gold edge handles resize screens) — fine-tune is what makes MLO
 -- interiors workable when the ray snags the wrong surface.
+-- Puts a ped or vehicle preview on the aim: a ped's feet (or, with an anim, its posed body) on
+-- `cur` raised by `zOffset`, turned to `heading`.
+local function placePreview(cur, zOffset, heading)
+    local px, py, pz = cur.x, cur.y, cur.z + zOffset
+    if previewAnimMode then
+        -- Anim clips pose the body away from the entity origin —
+        -- lying clips keep the origin at STANDING pelvis height
+        -- (~1m above the visible body) and often off-center too.
+        -- Measure the posed skeleton each frame and shift the
+        -- entity so the BODY lands on the crosshair: pelvis
+        -- centers XY, the lowest bone rests on the aimed surface.
+        -- Measurements include current heading/pose, so rotation
+        -- self-corrects a frame later.
+        local ec = GetEntityCoords(previewEntity)
+        local pelvis = GetPedBoneCoords(previewEntity, PELVIS_BONE, 0.0, 0.0, 0.0)
+        px = cur.x - (pelvis.x - ec.x)
+        py = cur.y - (pelvis.y - ec.y)
+        local lowest
+        for _, bone in ipairs(BODY_BONES) do
+            local c = GetPedBoneCoords(previewEntity, bone, 0.0, 0.0, 0.0)
+            if not lowest or c.z < lowest then lowest = c.z end
+        end
+        if lowest then
+            pz = ec.z + (cur.z + zOffset + BONE_SKIN - lowest)
+        end
+        -- The bone math above produces an absolute ENTITY-ORIGIN z, so it
+        -- must be applied without the ground offset SetEntityCoords adds.
+        SetEntityCoordsNoOffset(previewEntity, px, py, pz)
+    else
+        -- SetEntityCoords (NOT NoOffset) rests a ped's FEET on z. NoOffset
+        -- puts the origin — the waist — on z, burying the ped to the waist,
+        -- which no per-model constant can correct for. Ported from
+        -- scenedirector's ghost_placer, which had the same bug.
+        SetEntityCoords(previewEntity, px, py, pz, false, false, false, false)
+    end
+    if heading then
+        SetEntityHeading(previewEntity, heading)
+    end
+end
+
 ---@param kind 'ped' | 'vehicle' | 'coord' | 'screen' | 'object'
 local function startLoop(kind, o)
+    -- New options run in hand mode (hand.lua); without them nothing below changes.
+    if PlacementHand and PlacementHand.Wants(o, kind) then return PlacementHand.Run(kind, o) end
     local currentHeading = (o.initialHeading or GetEntityHeading(PlayerPedId())) or 0.0
     local cur = nil
     local phase = 'aim' -- 'aim' | 'gizmo'
@@ -619,41 +661,7 @@ local function startLoop(kind, o)
                     and (not maxDistance or #(anchor - GetEntityCoords(PlayerPedId())) <= maxDistance)
                 applyGroupPose(anchor, heading, placeOk)
             elseif previewEntity and DoesEntityExist(previewEntity) then
-                local px, py, pz = cur.x, cur.y, cur.z + zOffset
-                if previewAnimMode then
-                    -- Anim clips pose the body away from the entity origin —
-                    -- lying clips keep the origin at STANDING pelvis height
-                    -- (~1m above the visible body) and often off-center too.
-                    -- Measure the posed skeleton each frame and shift the
-                    -- entity so the BODY lands on the crosshair: pelvis
-                    -- centers XY, the lowest bone rests on the aimed surface.
-                    -- Measurements include current heading/pose, so rotation
-                    -- self-corrects a frame later.
-                    local ec = GetEntityCoords(previewEntity)
-                    local pelvis = GetPedBoneCoords(previewEntity, PELVIS_BONE, 0.0, 0.0, 0.0)
-                    px = cur.x - (pelvis.x - ec.x)
-                    py = cur.y - (pelvis.y - ec.y)
-                    local lowest
-                    for _, bone in ipairs(BODY_BONES) do
-                        local c = GetPedBoneCoords(previewEntity, bone, 0.0, 0.0, 0.0)
-                        if not lowest or c.z < lowest then lowest = c.z end
-                    end
-                    if lowest then
-                        pz = ec.z + (cur.z + zOffset + BONE_SKIN - lowest)
-                    end
-                    -- The bone math above produces an absolute ENTITY-ORIGIN z, so it
-                    -- must be applied without the ground offset SetEntityCoords adds.
-                    SetEntityCoordsNoOffset(previewEntity, px, py, pz)
-                else
-                    -- SetEntityCoords (NOT NoOffset) rests a ped's FEET on z. NoOffset
-                    -- puts the origin — the waist — on z, burying the ped to the waist,
-                    -- which no per-model constant can correct for. Ported from
-                    -- scenedirector's ghost_placer, which had the same bug.
-                    SetEntityCoords(previewEntity, px, py, pz, false, false, false, false)
-                end
-                if kind ~= 'coord' then
-                    SetEntityHeading(previewEntity, currentHeading)
-                end
+                placePreview(cur, zOffset, kind ~= 'coord' and currentHeading or nil)
             end
 
             if kind == 'screen' then
@@ -809,7 +817,8 @@ end
 ---For points that belong to a prop/ped/vehicle already placed in the world
 ---(stashes, doors, machines): the stored point lands exactly on the entity no
 ---matter where the ray grazed it.
-local function Entity()
+local function Entity(o)
+    if PlacementHand and PlacementHand.Wants(o, 'entity') then return PlacementHand.Entity(o) end
     if active then return nil end
     active = true
     currentPromise = promise.new()
@@ -1002,7 +1011,8 @@ local function GhostObject(o)
             end
         end
     end
-    if #previewGroup == 0 then
+    -- Hand mode with `marker` holds a marker where no model loads; otherwise nothing to place.
+    if #previewGroup == 0 and not (o.marker == true and PlacementHand and PlacementHand.Wants(o, 'object')) then
         unloadModel()
         return nil
     end
@@ -1085,6 +1095,7 @@ local function loadExistingPoints(existing, fallbackZ)
 end
 
 local function Polygon(o)
+    if PlacementPath and PlacementHand.Wants(o, 'polygon') then return PlacementPath.Polygon(o) end
     if active or polyActive then return nil end
     o = o or {}
 
@@ -1565,6 +1576,35 @@ end, false)
 TriggerEvent('chat:addSuggestion', '/olink:placementcolors', locale('placement.colors_help'), {
     { name = 'palette', help = locale('placement.colors_arg'), required = false },
 })
+
+-- What the builders in the other placement files (hand, line, path, freecam, keys) share with this
+-- one: the single session, its preview and the palette. Read at call time.
+PlacementCore = {
+    Begin = function()
+        if active or polyActive then return nil end
+        active = true
+        currentPromise = promise.new()
+        return currentPromise
+    end,
+    Resolve = resolve,
+    Active = function() return active end,
+    -- The running session's promise: a hand-mode loop runs while this is still its own.
+    Promise = function() return currentPromise end,
+    Entity = function() return previewEntity end,
+    Group = function() return previewGroup end,
+    AnimMode = function() return previewAnimMode end,
+    PlacePreview = placePreview,
+    PushHints = pushHints,
+    QuatMul = quatMul,
+    Brand = function(kind) return KIND_BRAND[kind] or KIND_BRAND.coord end,
+    Color = function(role)
+        if role == 'Valid' then return VALID_R, VALID_G, VALID_B end
+        if role == 'Invalid' then return INVALID_R, INVALID_G, INVALID_B end
+        if role == 'Selected' then return SELECTED_R, SELECTED_G, SELECTED_B end
+        if role == 'Cursor' then return CURSOR_R, CURSOR_G, CURSOR_B end
+        return MARKER_R, MARKER_G, MARKER_B
+    end,
+}
 
 olink._register('placement', {
     Coord = Coord,

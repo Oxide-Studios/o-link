@@ -22,6 +22,54 @@
     "colors_server": "server default",
     "colors_set": "Placement colors set to %s.",
     "colors_reset": "Placement colors reset to the server default.",
-    "colors_unknown": "Unknown palette. Use default, colorblind or reset."
+    "colors_unknown": "Unknown palette. Use default, colorblind or reset.",
+    "key": {
+      "place": "place",
+      "cancel": "cancel",
+      "turn": "turn",
+      "use_map": "use the map's object",
+      "new_prop": "new prop instead",
+      "map_again": "the map's object",
+      "fly": "fly",
+      "pin": "pin here",
+      "follow": "follow the aim",
+      "nudge": "nudge",
+      "raise": "raise, lower",
+      "fine": "fine steps",
+      "more": "more keys",
+      "fewer": "fewer keys",
+      "select": "select",
+      "start": "set the start",
+      "end": "set the end",
+      "back_start": "back to the start",
+      "add_next": "add the next one",
+      "done": "done",
+      "take_back": "take the last one back",
+      "gap": "gap %.2f m",
+      "add_point": "add a point",
+      "finish": "finish",
+      "take_back_point": "take the last point back",
+      "add_corner": "add a corner",
+      "pick_corner": "pick up the corner",
+      "drop_corner": "put the corner down",
+      "put_back": "put it back",
+      "remove_corner": "remove the corner",
+      "height": "height %.2f m",
+      "save": "save"
+    },
+    "phase": {
+      "aim": "Aim",
+      "pinned": "Pinned",
+      "start": "Start",
+      "end": "End",
+      "stack": "Next",
+      "points": "Points",
+      "corners": "Corners"
+    },
+    "brand": {
+      "line": "Line",
+      "path": "Path",
+      "polygon": "Zone Builder"
+    }
   }
 }

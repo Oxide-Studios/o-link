@@ -154,8 +154,11 @@ stub('placement', {
     'Coord', 'Entity', 'GhostPed', 'GhostVehicle', 'GhostScreen', 'GhostObject', 'Polygon', 'IsActive', 'Cancel',
     'SetMarkers', 'ClearMarkers',
     'CreateScreen', 'SendScreenMessage', 'DestroyScreen', 'ClearScreens',
+    'Line', 'Path', 'Keys', 'StartFreecam', 'StopFreecam', 'GetFreecam', 'SetFreecam',
 }, {
     IsActive = false,
+    StartFreecam = false,
+    SetFreecam = false,
     Cancel = false,
     SetMarkers = false,
     ClearMarkers = false,
