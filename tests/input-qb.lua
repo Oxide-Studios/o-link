@@ -114,10 +114,9 @@ check('3 untouched limit stays a number', out[3] == 30 and math.type(out[3]) == 
 check('4 edited fine stays a string', out[4] == '300')
 check('5 sensor count', out[5] == 2)
 check('6 sensor radius passes through', out[6] == 3.0 and math.type(out[6]) == 'float')
--- An unticked box comes back as the string 'false'; this test only pins that it stays so.
-check('7 unticked', out[7] == 'false')
+check('7 unticked is false', out[7] == false)
 check('8 ticked is true', out[8] == true)
-check('9 unticked by the player', out[9] == 'false')
+check('9 unticked by the player is false', out[9] == false)
 check('10 ticked is true', out[10] == true)
 
 -- Its department picker: one select.
@@ -129,6 +128,7 @@ check('the department select shows its title', Row(1).text == 'Department' and #
 check('the department comes back at 1', out[1] == '6' and Count(out) == 1)
 
 -- A date field already draws its label through qb-input's fallback row, so it gets no second one.
+typed = { [1] = 'false' }
 out = impl.Open('Take Mugshot', {
     { type = 'input', label = 'Full name' },
     { type = 'date', label = 'Date of birth', returnString = true },
@@ -137,7 +137,8 @@ out = impl.Open('Take Mugshot', {
 check('the name field has its label above it', LabelAbove(1) == 'Full name')
 check('the date row is drawn once', Row(2).text == 'Date of birth' and LabelAbove(2) == nil)
 check('the textarea has its label above it', LabelAbove(3) == 'Description')
-check('mugshot values keep their indexes', out[1] == '' and out[2] == nil and out[3] == 'Calm' and Count(out) == 2)
+check('mugshot values keep their indexes', out[2] == nil and out[3] == 'Calm' and Count(out) == 2)
+check('a text field holding false stays a string', out[1] == 'false')
 
 -- A qb-format dialog goes to qb-input as given.
 local qb = { inputs = { { text = 'Plate', name = 'plate', type = 'text' } } }
