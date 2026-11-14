@@ -26,8 +26,12 @@ local function OxTypeToQBType(_type)
     end
 end
 
+-- qb-input shows a text or number field's `text` only as its placeholder, which a value hides,
+-- so those fields get a label row above them. Label rows return nothing; `fields` counts only
+-- inputs so checkbox values keep their indexes.
 local function OxToQBInput(data)
     local returnData = {}
+    local fields = 0
     for i, v in pairs(data) do
         local input = {
             text = v.label,
@@ -37,7 +41,6 @@ local function OxToQBInput(data)
             default = v.default or '',
         }
         if v.type == 'select' then
-            input.text = ''
             input.options = {}
             for k, j in pairs(v.options) do
                 table.insert(input.options, { value = j.value, text = j.label })
@@ -47,12 +50,16 @@ local function OxToQBInput(data)
             input.options = {}
             if v.options then
                 for k, j in pairs(v.options) do
-                    table.insert(input.options, { value = #returnData + #input.options + 1, text = j.label, checked = j.checked })
+                    table.insert(input.options, { value = fields + #input.options + 1, text = j.label, checked = j.checked })
                 end
             else
-                table.insert(input.options, { value = #returnData + 1, text = v.label, checked = v.checked })
+                table.insert(input.options, { value = fields + 1, text = v.label, checked = v.checked })
             end
+        elseif v.label and (input.type == 'text' or input.type == 'number') then
+            table.insert(returnData, { type = 'label', text = v.label })
+            input.text = v.placeholder or v.label
         end
+        fields = fields + 1
         table.insert(returnData, input)
     end
     return returnData
