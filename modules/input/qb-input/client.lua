@@ -100,8 +100,19 @@ olink._register('input', {
             end
             return convertedData
         end
+        -- qb-input posts each checkbox as the string 'true' or 'false', keyed by its option value.
+        local checkboxes = {}
+        for _, row in ipairs(input) do
+            if row.type == 'checkbox' then
+                for _, option in ipairs(row.options) do checkboxes[tostring(option.value)] = true end
+            end
+        end
         for i, v in pairs(returnData) do
-            v = tostring(v) == 'true' and true or (tostring(v) == 'false' and false or v)
+            if checkboxes[tostring(i)] then
+                v = tostring(v) == 'true'
+            elseif tostring(v) == 'true' then
+                v = true
+            end
             local index = i and tonumber(i)
             if not index then
                 table.insert(convertedData, v)
