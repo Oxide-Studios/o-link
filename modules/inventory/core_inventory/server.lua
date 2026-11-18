@@ -18,7 +18,7 @@ olink._register('inventory', {
             local inv = olink.inventory.GetPlayerInventory(src) or {}
             local total = 0
             for _, v in pairs(inv) do
-                if v.name == item and v.metadata == metadata then
+                if v.name == item and olink._metadataMatches(v.metadata, metadata) then
                     total = total + (v.count or 0)
                 end
             end
@@ -46,13 +46,7 @@ olink._register('inventory', {
     ---@return boolean
     RemoveItem = function(src, item, count, slot, metadata)
         if not slot and metadata then
-            local inv = olink.inventory.GetPlayerInventory(src) or {}
-            for _, v in pairs(inv) do
-                if v.name == item and v.metadata == metadata then
-                    slot = v.slot
-                    break
-                end
-            end
+            slot = olink._slotByMetadata(olink.inventory.GetPlayerInventory(src) or {}, item, metadata, count)
         end
         if slot then
             local identifier = olink.character.GetIdentifier(src)

@@ -4,20 +4,6 @@ if not olink._hasOverride('Inventory') and GetResourceState('oxide-inventory') =
 local codem = exports['codem-inventory']
 local stashes = {}
 
----@param src number
----@param metadata table
----@return boolean, number|nil
-local function findSlotByMetadata(src, metadata)
-    if not olink.inventory or not olink.inventory.GetPlayerInventory then return false end
-    local inv = olink.inventory.GetPlayerInventory(src) or {}
-    for _, v in pairs(inv) do
-        if v.metadata and v.metadata == metadata then
-            return true, v.slot
-        end
-    end
-    return false
-end
-
 olink._register('inventory', {
     -- GetStashItems cannot read contents here, so an empty list proves nothing.
     CanReadStashes = function() return false end,
@@ -49,8 +35,7 @@ olink._register('inventory', {
     ---@return boolean
     RemoveItem = function(src, item, count, slot, metadata)
         if metadata and not slot then
-            local found, foundSlot = findSlotByMetadata(src, metadata)
-            if found then slot = foundSlot end
+            slot = olink._slotByMetadata(olink.inventory.GetPlayerInventory(src) or {}, item, metadata, count)
         end
         local success = codem:RemoveItem(src, item, count, slot)
         return success ~= nil and success ~= false

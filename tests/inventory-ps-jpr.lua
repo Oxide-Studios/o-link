@@ -1,4 +1,5 @@
--- How the ps-inventory and jpr-inventory adapters read a player's items.
+-- How the ps-inventory and jpr-inventory adapters read a player's items, and how the ps-inventory
+-- server adapter moves vehicle storage to a new plate, opens stashes and removes by metadata.
 -- The fake ps-inventory follows Project-Sloth/ps-inventory 1.1.0 (main branch):
 --   * the server stores a player's items on qb-core (SetPlayerData('items', ...)), so the client
 --     reads them from QBCore.Functions.GetPlayerData().items;
@@ -6,8 +7,16 @@
 --     can fill several slots (other quality, unique items, split stacks);
 --   * the only client export is HasItem, which compares the amount with one slot at a time;
 --   * server GetItemByName returns the first slot holding the item, GetItemsByName every slot,
---     and HasItem with an amount checks the first slot only.
+--     and HasItem with an amount checks the first slot only;
+--   * AddItem writes info.quality into every row, so a stored row has more info keys than a caller passed;
+--   * server RemoveItem with a slot takes from that slot whatever item is in it, and fails when the
+--     slot holds less than the amount; without a slot it takes from the first slot of the item
+--     holding the amount;
+--   * OpenInventory('stash', id, other, src) reads other.maxweight and other.slots, and falls back
+--     to 1000000 and 50 when other is nil;
+--   * vehicle storage lives in the trunkitems and gloveboxitems tables, keyed by plate.
 -- jpr-inventory is paid and has no copy here, so its fake exports nothing.
+-- The real core/shared.lua is loaded, so the adapters run the shipped metadata helpers.
 -- Run from the [oxide] folder: bash oxide-phone/tests/lua.sh o-link tests/inventory-ps-jpr.lua
 local passed, failed = 0, 0
 local function check(name, ok)
@@ -27,7 +36,7 @@ local function newItems()
     }
 end
 
-local playerData, serverItems, calls, impl
+local playerData, serverItems, calls, impl, transactions
 
 local function callsTo(fn)
     local out = {}
@@ -78,6 +87,20 @@ local function psExports(side)
             local row = api.GetItemByName(src, item)
             return row ~= nil and (not amount or row.amount >= amount)
         end
+        function api.RemoveItem(src, item, amount, slot)
+            local items = itemsOf(src)
+            if not slot then
+                for _, s in ipairs(slotsOf(items, item)) do
+                    if items[s].amount >= amount then slot = s; break end
+                end
+            end
+            local row = slot and items[slot]
+            if not row or row.amount < amount then return false end
+            row.amount = row.amount - amount
+            if row.amount <= 0 then items[slot] = nil end
+            return true
+        end
+        function api.OpenInventory() end
     end
     return setmetatable({}, { __index = function(_, fn)
         local f = api[fn]
@@ -89,15 +112,35 @@ local function psExports(side)
     end })
 end
 
+-- The qb-core framework adapter's GetPlayerInventory, which the ps-inventory server adapter returns:
+-- one row per slot, info as metadata. Sorted by slot so "first" is the lowest slot.
+local function frameworkRows(src)
+    local items, rows = serverItems and serverItems[src], {}
+    if not items then return rows end
+    local slots = {}
+    for slot in pairs(items) do slots[#slots + 1] = slot end
+    table.sort(slots)
+    for _, slot in ipairs(slots) do
+        local v = items[slot]
+        rows[#rows + 1] = { name = v.name, count = v.amount, metadata = v.info or {}, slot = v.slot }
+    end
+    return rows
+end
+
 local function stubWorld(started, side)
-    calls, impl = {}, nil
+    calls, impl, transactions = {}, nil, {}
+    IsDuplicityVersion = function() return side == 'server' end
     GetResourceState = function(name) return started[name] and 'started' or 'missing' end
     LoadResourceFile = function() return nil end
     RegisterNetEvent = function() end
     TriggerEvent = function() end
     TriggerServerEvent = function() end
     TriggerClientEvent = function() end
-    exports = setmetatable({}, { __index = function(_, name)
+    MySQL = { transaction = { await = function(queries, params)
+        transactions[#transactions + 1] = { queries = queries, params = params }
+        return true
+    end } }
+    exports = setmetatable({}, { __call = function() end, __index = function(_, name)
         if name == 'qb-core' then
             return { GetCoreObject = function()
                 if not started['qb-core'] then error('No such export GetCoreObject in resource qb-core') end
@@ -116,15 +159,13 @@ local function stubWorld(started, side)
             return function() error(('No such export %s in resource %s'):format(fn, name)) end
         end })
     end })
-    olink = {
-        _hasOverride = function() return false end,
-        _guardImpl = function(_, _, resourceName) return started[resourceName] == true end,
-        _stripExt = function(item) return (item:gsub('%.%w+$', '')) end,
-        _register = function(namespace, def)
-            if namespace == 'inventory' then impl = def end
-        end,
-        framework = { GetPlayerInventory = function() return {} end },
-    }
+    dofile('core/shared.lua')
+    local register = olink._register
+    olink._register = function(namespace, def, implName)
+        if namespace == 'inventory' then impl = def end
+        return register(namespace, def, implName)
+    end
+    olink.framework = { GetPlayerInventory = frameworkRows }
 end
 
 local function load(adapter, side, started)
@@ -220,6 +261,86 @@ if server then
     check('ps-inventory server: HasItem false for a source with no player', okHas and has == false)
     local okCount, count = pcall(server.GetItemCount, 99, 'weed_baggy')
     check('ps-inventory server: GetItemCount 0 for a source with no player', okCount and count == 0)
+end
+
+-- ps-inventory server: plate change, stash size, removal by metadata ---------------------------------
+-- Rows as ps AddItem leaves them: info holds quality on top of what the caller passed.
+local function metaItems()
+    return {
+        [1] = { name = 'lockpick', amount = 5, info = { batch = 7, quality = 100 }, slot = 1 },
+        [2] = { name = 'weed_baggy', amount = 1, info = { batch = 7, quality = 100 }, slot = 2 },
+        [3] = { name = 'weed_baggy', amount = 4, info = { batch = 7, quality = 100 }, slot = 3 },
+        [5] = { name = 'weed_baggy', amount = 2, info = { strain = { name = 'og', grade = 'A' }, quality = 100 }, slot = 5 },
+        [6] = { name = 'weed_baggy', amount = 2, info = { strain = { name = 'og', grade = 'B' }, quality = 100 }, slot = 6 },
+    }
+end
+
+serverItems = { [1] = metaItems() }
+local ps = load('ps-inventory', 'server', { ['ps-inventory'] = true, ['qb-core'] = true })
+if ps then
+    check('ps-inventory UpdatePlate: reports success', ps.UpdatePlate('OLD 123', 'NEW 456') == true)
+    local tx = transactions[1]
+    check('ps-inventory UpdatePlate: one transaction', #transactions == 1)
+    check('ps-inventory UpdatePlate: moves trunkitems and gloveboxitems', tx ~= nil and #tx.queries == 2
+        and tx.queries[1] == 'UPDATE trunkitems SET plate = @newplate WHERE plate = @oldplate'
+        and tx.queries[2] == 'UPDATE gloveboxitems SET plate = @newplate WHERE plate = @oldplate')
+    check('ps-inventory UpdatePlate: old and new plate', tx ~= nil
+        and tx.params.oldplate == 'OLD 123' and tx.params.newplate == 'NEW 456')
+
+    ps.RegisterStash('weed_dryer_1', 'Dryer', 12, 40000)
+    ps.RegisterStash(42, 'Locker', 30, 100000)
+    ps.OpenStash(3, 'weed_dryer_1')
+    ps.OpenStash(3, 42)
+    ps.OpenStash(3, 'never_registered')
+    local opens = callsTo('OpenInventory')
+    local function opened(i) return opens[i] and opens[i].args or {} end
+    check('ps-inventory OpenStash: opens a stash for the player', #opens == 3
+        and opened(1)[1] == 'stash' and opened(1)[2] == 'weed_dryer_1' and opened(1)[4] == 3)
+    check('ps-inventory OpenStash: registered slots and weight', type(opened(1)[3]) == 'table'
+        and opened(1)[3].slots == 12 and opened(1)[3].maxweight == 40000)
+    check('ps-inventory OpenStash: a stash registered by a number id', opened(2)[2] == '42'
+        and type(opened(2)[3]) == 'table' and opened(2)[3].slots == 30 and opened(2)[3].maxweight == 100000)
+    check('ps-inventory OpenStash: nil for a stash never registered', opened(3)[2] == 'never_registered'
+        and opened(3)[3] == nil and opened(3)[4] == 3)
+
+    -- Removes weed_baggy from fresh rows and reports what ps was asked for.
+    local function remove(count, metadata, slot)
+        serverItems = { [1] = metaItems() }
+        calls = {}
+        local ok, result = pcall(ps.RemoveItem, 1, 'weed_baggy', count, slot, metadata)
+        local call = callsTo('RemoveItem')[1]
+        return { ok = ok, result = result, called = call ~= nil, slot = call and call.args[4], items = serverItems[1] }
+    end
+
+    local r = remove(1, { batch = 7, quality = 100 })
+    check('ps-inventory RemoveItem: skips another item with the same metadata', r.ok and r.slot == 2)
+    check('ps-inventory RemoveItem: the other item is untouched', r.result == true
+        and r.items[1].amount == 5 and r.items[2] == nil)
+
+    r = remove(1, { batch = 7 })
+    check('ps-inventory RemoveItem: caller metadata without the quality ps added', r.ok and r.slot == 2)
+
+    r = remove(1, { strain = { grade = 'B' } })
+    check('ps-inventory RemoveItem: nested metadata', r.ok and r.slot == 6
+        and r.items[6].amount == 1 and r.items[5].amount == 2)
+
+    r = remove(3, { batch = 7 })
+    check('ps-inventory RemoveItem: skips a matching slot holding too few', r.ok and r.slot == 3
+        and r.result == true and r.items[3].amount == 1 and r.items[2].amount == 1)
+
+    r = remove(9, { batch = 7 })
+    check('ps-inventory RemoveItem: no match holds enough, asks for the first match and ps refuses',
+        r.ok and r.slot == 2 and r.result == false and r.items[2].amount == 1 and r.items[3].amount == 4)
+
+    r = remove(1, { batch = 99 })
+    check('ps-inventory RemoveItem: no match removes without a slot', r.ok and r.called and r.slot == nil
+        and r.result == true)
+
+    r = remove(1, {})
+    check('ps-inventory RemoveItem: empty metadata removes without a slot', r.ok and r.called and r.slot == nil)
+
+    r = remove(1, { batch = 7 }, 3)
+    check('ps-inventory RemoveItem: a given slot is kept', r.ok and r.slot == 3)
 end
 
 print(('[inventory-ps-jpr] %d passed, %d failed'):format(passed, failed))

@@ -20,20 +20,6 @@ local function countItem(src, item)
     return total
 end
 
----@param src number
----@param metadata table
----@return boolean, number|nil
-local function findSlotByMetadata(src, metadata)
-    if not olink.inventory or not olink.inventory.GetPlayerInventory then return false end
-    local inv = olink.inventory.GetPlayerInventory(src) or {}
-    for _, v in pairs(inv) do
-        if v.metadata and v.metadata == metadata then
-            return true, v.slot
-        end
-    end
-    return false
-end
-
 olink._register('inventory', {
     -- GetStashItems cannot read contents here, so an empty list proves nothing.
     CanReadStashes = function() return false end,
@@ -70,8 +56,7 @@ olink._register('inventory', {
     ---@return boolean
     RemoveItem = function(src, item, count, slot, metadata)
         if metadata and not slot then
-            local found, foundSlot = findSlotByMetadata(src, metadata)
-            if found then slot = foundSlot end
+            slot = olink._slotByMetadata(olink.inventory.GetPlayerInventory(src) or {}, item, metadata, count)
         end
         local success = ps:RemoveItem(src, item, count, slot, 'o-link')
         if not success then return false end
@@ -129,7 +114,9 @@ olink._register('inventory', {
     ---@param stashId string
     OpenStash = function(src, stashId)
         stashId = tostring(stashId)
-        ps:OpenInventory('stash', stashId, nil, src)
+        local stash = stashes[stashId]
+        local other = stash and { maxweight = stash.weight, slots = stash.slots } or nil
+        ps:OpenInventory('stash', stashId, other, src)
     end,
 
     ---@param src number
@@ -184,8 +171,8 @@ olink._register('inventory', {
     ---@return boolean
     UpdatePlate = function(oldPlate, newPlate)
         MySQL.transaction.await({
-            'UPDATE inventory_trunk SET plate = @newplate WHERE plate = @oldplate',
-            'UPDATE inventory_glovebox SET plate = @newplate WHERE plate = @oldplate',
+            'UPDATE trunkitems SET plate = @newplate WHERE plate = @oldplate',
+            'UPDATE gloveboxitems SET plate = @newplate WHERE plate = @oldplate',
         }, { newplate = newPlate, oldplate = oldPlate })
         if GetResourceState('jg-mechanic') == 'started' then
             exports['jg-mechanic']:vehiclePlateUpdated(oldPlate, newPlate)

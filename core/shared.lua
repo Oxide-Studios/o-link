@@ -367,6 +367,47 @@ function olink._stripExt(item)
     return item:gsub('%.png$', ''):gsub('%.webp$', '')
 end
 
+---Whether item metadata `have` carries every key of `want` with the same value. Table values
+---compare the same way, and keys only in `have` are ignored, since inventories add their own
+---(quality, serial). A `want` that is not a table or has no keys matches anything.
+---@param have any
+---@param want any
+---@return boolean
+local function metadataMatches(have, want)
+    if type(want) ~= 'table' or next(want) == nil then return true end
+    if type(have) ~= 'table' then return false end
+    for key, value in pairs(want) do
+        if type(value) == 'table' then
+            if not metadataMatches(have[key], value) then return false end
+        elseif have[key] ~= value then
+            return false
+        end
+    end
+    return true
+end
+olink._metadataMatches = metadataMatches
+
+---The slot of `item` whose metadata matches `metadata`, from the rows `GetPlayerInventory` returns.
+---Prefers the first match holding at least `count` (default 1), else the first match. Nil when
+---nothing matches or `metadata` is not a table with keys.
+---@param rows table[] { name, count, slot, metadata }[]
+---@param item string
+---@param metadata table|nil
+---@param count number|nil
+---@return number|nil
+function olink._slotByMetadata(rows, item, metadata, count)
+    if type(metadata) ~= 'table' or next(metadata) == nil then return nil end
+    local need = count or 1
+    local firstMatch
+    for _, row in ipairs(rows) do
+        if row.name == item and metadataMatches(row.metadata, metadata) then
+            if (row.count or 0) >= need then return row.slot end
+            firstMatch = firstMatch or row.slot
+        end
+    end
+    return firstMatch
+end
+
 exports('olink', function()
     return olink
 end)

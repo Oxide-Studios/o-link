@@ -1,13 +1,6 @@
 if not olink._guardImpl('Inventory', 'ps-inventory', 'ps-inventory') then return end
 if not olink._hasOverride('Inventory') and GetResourceState('oxide-inventory') == 'started' then return end
 
--- Server relays stash open via this event
-RegisterNetEvent('o-link:inventory:ps:openStash', function(id, data)
-    if source ~= 65535 then return end
-    TriggerEvent('ps-inventory:client:SetCurrentStash', id)
-    TriggerServerEvent('ps-inventory:server:OpenInventory', 'stash', id, { maxweight = data.weight, slots = data.slots })
-end)
-
 local QBCore = GetResourceState('qb-core') == 'started' and exports['qb-core']:GetCoreObject() or nil
 
 -- ps-inventory stores the player's items on the qb-core PlayerData, keyed by slot.
