@@ -8,25 +8,59 @@ RegisterNetEvent('o-link:inventory:ps:openStash', function(id, data)
     TriggerServerEvent('ps-inventory:server:OpenInventory', 'stash', id, { maxweight = data.weight, slots = data.slots })
 end)
 
-local ps = exports['ps-inventory']
+local QBCore = GetResourceState('qb-core') == 'started' and exports['qb-core']:GetCoreObject() or nil
+
+-- ps-inventory stores the player's items on the qb-core PlayerData, keyed by slot.
+local function getItems()
+    if not QBCore then return nil end
+    local data = QBCore.Functions.GetPlayerData()
+    return data and data.items
+end
+
+local function countItem(item)
+    local items = getItems()
+    if not items then return 0 end
+    local total = 0
+    for _, slot in pairs(items) do
+        if slot and slot.name == item then
+            total = total + (slot.amount or 1)
+        end
+    end
+    return total
+end
 
 olink._register('inventory', {
     ---@return table[] SlotData[]
     GetPlayerInventory = function()
-        return {}
+        local items = getItems()
+        if not items then return {} end
+        local result = {}
+        for _, item in pairs(items) do
+            if item and item.name then
+                result[#result + 1] = {
+                    name     = item.name,
+                    label    = item.label or item.name,
+                    count    = item.amount,
+                    slot     = item.slot,
+                    weight   = item.weight,
+                    metadata = item.info or {},
+                }
+            end
+        end
+        return result
     end,
 
     ---@param item string
     ---@return number
     GetItemCount = function(item)
-        return 0
+        return countItem(item)
     end,
 
     ---@param item string
     ---@param count number|nil
     ---@return boolean
     HasItem = function(item, count)
-        return ps:HasItem(item, count or 1) == true
+        return countItem(item) >= (count or 1)
     end,
 
     ---@param item string

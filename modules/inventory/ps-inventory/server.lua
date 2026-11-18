@@ -5,6 +5,21 @@ local ps = exports['ps-inventory']
 local QBCore = GetResourceState('qb-core') == 'started' and exports['qb-core']:GetCoreObject() or nil
 local stashes = {}
 
+-- ps-inventory can keep one item in several slots, so read every slot that holds it.
+---@param src number
+---@param item string
+---@return number
+local function countItem(src, item)
+    -- GetItemsByName raises for a source with no qb-core player; ps:HasItem answered false there.
+    local ok, rows = pcall(function() return ps:GetItemsByName(src, item) end)
+    if not ok or type(rows) ~= 'table' then return 0 end
+    local total = 0
+    for _, slot in pairs(rows) do
+        total = total + (slot.amount or 0)
+    end
+    return total
+end
+
 ---@param src number
 ---@param metadata table
 ---@return boolean, number|nil
@@ -28,9 +43,7 @@ olink._register('inventory', {
     ---@param item string
     ---@return number
     GetItemCount = function(src, item)
-        local itemData = ps:GetItemByName(src, item)
-        if not itemData then return 0 end
-        return itemData.amount or 0
+        return countItem(src, item)
     end,
 
     ---@param src number
@@ -96,7 +109,7 @@ olink._register('inventory', {
     ---@param count number|nil
     ---@return boolean
     HasItem = function(src, item, count)
-        return ps:HasItem(src, item, count or 1) == true
+        return countItem(src, item) >= (count or 1)
     end,
 
     ---@param id string
