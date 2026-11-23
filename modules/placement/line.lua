@@ -155,7 +155,7 @@ function PlacementLine.Line(o)
 
     local function tell(h)
         local label, main = H.Label, {}
-        local fine = h.phase ~= 'stack'
+        local fine = h.phase == 'stack' and 'step' or true
         if h.phase == 'stack' then
             main[#main + 1] = { action = 'add', label = label('add_next') }
             main[#main + 1] = { action = 'finish', label = label('done') }

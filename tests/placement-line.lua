@@ -1,8 +1,9 @@
 -- The Line builder (modules/placement/line.lua): the start, then the end; BACKSPACE on the end goes
 -- back to the start, on the start cancels; without `stack` one line; with `stack` the next line waits
--- a gap above the last (LMB adds it, PgUp and PgDn change the gap, ALT finer, clamped, BACKSPACE
--- takes the last back and with none left the first is placed again, ENTER answers them all); a fixed
--- `from`; `max`; the lines it was given drawn; and the state event it sends.
+-- a gap above the last (LMB adds it, PgUp and PgDn change the gap, ALT finer and offered once with no
+-- pin, nudge or raise, clamped, BACKSPACE takes the last back and with none left the first is placed
+-- again, ENTER answers them all); a fixed `from`; `max`; the lines it was given drawn; the state
+-- event it sends; and the default layout's card in the stack.
 dofile('tests/placement-world.lua')
 W.load()
 
@@ -13,6 +14,12 @@ assert(PlacementLine.Line == Line, 'Line is registered on the namespace')
 
 local function at(x, y, z) W.aim = { coords = vector3(x, y, z), normal = FLOOR_N } end
 
+local function offered(state, action)
+    local n = 0
+    for _, k in ipairs(state.keys or {}) do if k.action == action then n = n + 1 end end
+    return n
+end
+
 -- No stack: the start, then the end, answers one line.
 at(1.0, 2.0, 3.0)
 local done = W.start(function() return Line({ keys = 'editor', hints = false }) end)
@@ -21,6 +28,7 @@ local state = W.lastState()
 assert(state.builder == 'line' and state.phase == 'start' and state.count == 0 and state.at.x == 1.0, 'it starts by asking for the start')
 local keys = W.keysOf(state)
 assert(keys.confirm and keys.back and keys.pin and keys.nudge and keys.raise and keys.fine and keys.more and not keys.add, 'start keys')
+assert(offered(state, 'fine') == 1, 'the fine key is offered once')
 W.press(ENTER)
 W.frame()
 state = W.lastState()
@@ -82,7 +90,10 @@ state = W.lastState()
 assert(state.phase == 'stack' and state.count == 1 and state.gap == 0.25 and state.at == nil, 'the stack waits, gap 0.25 m; no held point')
 keys = W.keysOf(state)
 assert(keys.add and keys.add.keys == 'LMB' and keys.finish and keys.finish.keys == 'ENTER' and keys.back and keys.gap, 'stack keys')
-assert(not keys.pin and not keys.nudge and not keys.raise and not keys.confirm, 'no fine-tuning keys in the stack')
+assert(not keys.pin and not keys.nudge and not keys.raise and not keys.confirm, 'no pin, nudge or raise in the stack: nothing is held')
+assert(keys.fine and keys.fine.keys == 'ALT' and keys.fine.more == true and offered(state, 'fine') == 1,
+    'the fine key is offered once in the stack, folded, because it makes the gap step smaller')
+assert(keys.more, 'so H is offered too')
 W.press(LMB)
 W.frame()
 assert(W.lastState().count == 2, 'LMB adds the next line')
@@ -165,4 +176,47 @@ W.frame()
 ok, res = done()
 assert(ok and res == nil, 'RMB cancels in the default layout')
 
-W.rawprint('Placement Line passed: start, end, back, cancel, stack with gap, ALT, bounds, max, take back, fixed start, existing, state event, default layout.')
+-- The default layout's card in the stack: SHIFT for fine steps behind H, once, and it works there.
+local SHIFT, H = 21, 74
+local function cardSegs()
+    local out = {}
+    for _, row in ipairs(W.hints[#W.hints].lines) do
+        for _, seg in ipairs(row) do out[#out + 1] = seg end
+    end
+    return out
+end
+at(0.0, 0.0, 1.0)
+done = W.start(function() return Line({ stack = {} }) end)
+W.settle()
+W.press(LMB)
+W.frame()
+at(3.0, 0.0, 1.0)
+W.frame()
+W.press(LMB)
+W.frame()
+W.press(H)
+W.frame()
+local fines, gap = 0, nil
+for _, seg in ipairs(cardSegs()) do
+    if seg.desc == 'placement.key.fine' then
+        fines = fines + 1
+        assert(seg.key == 'SHIFT', 'the default layout\'s fine key is SHIFT')
+    end
+    assert(seg.desc ~= 'placement.key.pin' and seg.desc ~= 'placement.key.nudge' and seg.desc ~= 'placement.key.raise', 'no pin, nudge or raise on the stack card')
+    if seg.desc:find('placement.key.gap', 1, true) then gap = seg.desc end
+end
+assert(fines == 1, 'the stack card lists the fine key once')
+W.hold[SHIFT] = true
+W.press(PGUP)
+W.frame()
+W.hold[SHIFT] = nil
+for _, seg in ipairs(cardSegs()) do
+    if seg.desc:find('placement.key.gap', 1, true) then gap = seg.desc end
+end
+assert(gap == 'placement.key.gap|0.26', ('SHIFT makes the gap step 1 cm (%s)'):format(tostring(gap)))
+W.press(RMB)
+W.frame()
+ok, res = done()
+assert(ok and res == nil, 'RMB cancels the stack')
+
+W.rawprint('Placement Line passed: start, end, back, cancel, stack with gap, the fine key offered in the stack, ALT, bounds, max, take back, fixed start, existing, state event, default layout and its stack card.')

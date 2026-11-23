@@ -146,18 +146,19 @@ function H.DrawPoint(p, heading, alpha)
     end
 end
 
----The keys a hand-mode builder offers, in its layout: `main` first, then flying, then (with
----`fine`) the keys that fine-tune a held point, then H for the folded ones.
+---The keys a hand-mode builder offers, in its layout: `main` first, then flying, then the keys that
+---fine-tune (`fine` = true: pin, nudge, raise and the fine key, for a held point; 'step': the fine key
+---alone, for a builder that reads it only to make a step smaller), then H for the folded ones.
 function H.Offer(hand, main, fine)
     local list = {}
     for _, a in ipairs(main) do list[#list + 1] = a end
     if PlacementFreecam.IsActive() then list[#list + 1] = { action = 'fly', label = label('fly') } end
-    if fine then
+    if fine == true then
         list[#list + 1] = { action = 'pin', label = label(hand.follow and 'pin' or 'follow') }
         list[#list + 1] = { action = 'nudge', label = label('nudge') }
         list[#list + 1] = { action = 'raise', label = label('raise') }
-        list[#list + 1] = { action = 'fine', label = label('fine') }
     end
+    if fine then list[#list + 1] = { action = 'fine', label = label('fine') } end
     local offered = Keys().Offer(hand.layout, list)
     for _, k in ipairs(offered) do
         if k.more then

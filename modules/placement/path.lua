@@ -327,7 +327,7 @@ function PlacementPath.Polygon(o)
         end
         if h.layout == 'default' then main[#main + 1] = { action = 'cancel', label = label('cancel') } end
         H.Announce(h, {
-            builder = 'polygon', phase = carried and 'corner' or 'corners', keys = H.Offer(h, main, carried ~= nil),
+            builder = 'polygon', phase = carried and 'corner' or 'corners', keys = H.Offer(h, main, carried and true or 'step'),
             count = #corners, height = tonumber(('%.2f'):format(height)), aimed = h.aimed, carrying = carried ~= nil or nil,
         }, 'corners')
     end

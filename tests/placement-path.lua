@@ -3,8 +3,8 @@
 -- `max` refuses more. Polygon with keys = 'editor': corners added on the nearest edge, an aimed
 -- corner picked up and put down (pinned when picked up through something), BACKSPACE puts a carried
 -- corner back, takes the last change back and cancels with nothing left, DELETE removes the aimed
--- corner, PgUp and PgDn the height, ENTER saves 3 corners or more as { shape, minZ, maxZ }, and an
--- existing area loads.
+-- corner, PgUp and PgDn the height (ALT finer, and the fine key offered with no corner carried),
+-- ENTER saves 3 corners or more as { shape, minZ, maxZ }, and an existing area loads.
 dofile('tests/placement-world.lua')
 W.load()
 
@@ -13,6 +13,12 @@ local FLOOR_N = vector3(0.0, 0.0, 1.0)
 local Path, Polygon = olink.placement.Path, olink.placement.Polygon
 
 local function at(x, y, z) W.aim = { coords = vector3(x, y, z), normal = FLOOR_N } end
+
+local function offered(state, action)
+    local n = 0
+    for _, k in ipairs(state.keys or {}) do if k.action == action then n = n + 1 end end
+    return n
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Path
@@ -26,7 +32,7 @@ local state = W.lastState()
 assert(state.builder == 'path' and state.phase == 'points' and state.count == 0 and state.min == 2, 'Path asks for points')
 local keys = W.keysOf(state)
 assert(keys.add and keys.add.keys == 'LMB' and keys.finish and keys.finish.keys == 'ENTER' and keys.back, 'Path keys')
-assert(keys.pin and keys.nudge and keys.raise, 'points can be fine-tuned')
+assert(keys.pin and keys.nudge and keys.raise and offered(state, 'fine') == 1, 'points can be fine-tuned; the fine key offered once')
 local drewExisting = false
 for _, l in ipairs(W.lines) do if l.a.x == 9.0 and l.b.y == 12.0 then drewExisting = true end end
 assert(drewExisting, 'the points it was given are drawn')
@@ -107,6 +113,8 @@ state = W.lastState()
 assert(state.builder == 'polygon' and state.phase == 'corners' and state.count == 0 and state.height == 6.0, 'a new area: no corners, 6 m high')
 keys = W.keysOf(state)
 assert(keys.add and keys.height and keys.finish and keys.back and not keys.remove and not keys.pin, 'corner keys')
+assert(not keys.nudge and not keys.raise and keys.fine and keys.fine.keys == 'ALT' and keys.fine.more == true and offered(state, 'fine') == 1,
+    'with no corner carried the fine key is offered once, folded, because it makes the height step smaller; no nudge or raise')
 W.press(LMB)
 W.frame()
 at(3.0, -3.0, 0.0)
@@ -167,6 +175,7 @@ W.press(LMB)
 W.frame()
 state = W.lastState()
 assert(state.carrying == true and state.phase == 'corner' and W.keysOf(state).pin, 'LMB picks it up; it can be fine-tuned')
+assert(W.keysOf(state).nudge and W.keysOf(state).raise and offered(state, 'fine') == 1, 'carried: pin, nudge, raise and the fine key once')
 at(1.0, 1.0, 1.5)
 W.frame()
 W.press(LMB)
