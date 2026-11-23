@@ -29,6 +29,7 @@ Config.Overrides = {
     -- Phone             = 'oxide-phone',
     -- Clothing          = 'oxide-clothing',
     -- Dispatch          = '_default',
+    -- Mdt               = 'oxide-police',
     -- Doorlock          = 'ox_doorlock',
     -- Housing           = 'ps-housing',
     -- BossMenu          = 'qbx_management',
