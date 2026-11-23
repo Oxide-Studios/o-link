@@ -1,7 +1,8 @@
 -- The key layouts of modules/placement/keys.lua: the one table each layout's keys are read from and
 -- the card, the state event and olink.placement.Keys are built from. Layout names, what a builder
--- may offer, the card folding behind H, presses, holds and the 350/60 ms repeat, the nudge
--- direction, the state event's de-duplication, and the keys the editor layout must never read.
+-- may offer, the card folding behind H, presses, holds, the default layout's fine key (ALT while the
+-- free camera flies), the 350/60 ms repeat, the nudge direction, the state event's de-duplication,
+-- and the keys the editor layout must never read.
 dofile('tests/placement-world.lua')
 W.load()
 local K = PlacementKeys
@@ -80,6 +81,32 @@ W.hold[19] = true
 assert(K.Held('editor', 'fine') and not K.Held('default', 'fine'), 'ALT held is fine in the editor layout only')
 W.hold[19] = nil
 
+-- While the free camera flies, SHIFT flies it up, so the default layout's fine key is ALT: the key it
+-- reads, the key the card offers, Keys('default') and the controls it disables all agree. Landed,
+-- SHIFT again. The editor layout does not change.
+assert(olink.placement.StartFreecam({ x = 0.0, y = 0.0, z = 10.0 }) == true, 'the free camera flies')
+local flyingDefault = byAction(K.Table('default'))
+assert(flyingDefault.fine.keys == 'ALT' and has(flyingDefault.fine.controls, 19) and not has(flyingDefault.fine.controls, 21)
+    and flyingDefault.fine.more == true, 'flying, the default layout\'s fine key is ALT, still folded')
+assert(byAction(olink.placement.Keys('default')).fine.keys == 'ALT', 'Keys(default) says ALT while it flies')
+assert(K.Entry('default', 'fine').keys == 'ALT' and K.Offer('default', { { action = 'fine', label = 'fine' } })[1].keys == 'ALT',
+    'the entry read and the key the card offers are ALT')
+assert(has(K.Controls('default'), 19) and not has(K.Controls('default'), 21), 'the default layout reads ALT, not SHIFT')
+assert(byAction(K.Table('editor')).fine.keys == 'ALT' and #K.Table('editor') == #olink.placement.Keys('editor'), 'the editor layout is unchanged')
+W.hold[21] = true
+assert(not K.Held('default', 'fine'), 'SHIFT is not the fine key while it flies')
+W.hold[21] = nil
+W.hold[19] = true
+assert(K.Held('default', 'fine') and K.Held('editor', 'fine'), 'ALT is the fine key in both layouts while it flies')
+W.hold[19] = nil
+olink.placement.StopFreecam({ instant = true })
+W.frame()
+assert(byAction(K.Table('default')).fine.keys == 'SHIFT' and K.Entry('default', 'fine').keys == 'SHIFT', 'landed, the fine key is SHIFT again')
+assert(has(K.Controls('default'), 21) and not has(K.Controls('default'), 19), 'and SHIFT is what the layout reads')
+W.hold[21] = true
+assert(K.Held('default', 'fine'), 'SHIFT held is fine again')
+W.hold[21] = nil
+
 -- Step: +1 for the plus keys, -1 for the minus keys, repeating 350 ms after the press, then every 60.
 K.Reset()
 local t = 5000
@@ -125,4 +152,4 @@ assert(#W.events == 3 and W.events[3].data.active == false, 'End sends active = 
 assert(K.Notify({ builder = 'object', phase = 'pinned', keys = { { action = 'confirm' } } }) == true, 'after End the same state is sent again')
 assert(K.Sig({ b = 1, a = { 2, 3 } }) == K.Sig({ a = { 2, 3 }, b = 1 }), 'the signature ignores key order')
 
-W.rawprint('Placement keys passed: layouts, Keys(), supports, banned keys, offer, card lines, presses, 350/60 ms repeat, nudge, state event.')
+W.rawprint('Placement keys passed: layouts, Keys(), supports, banned keys, offer, card lines, presses, fine key while flying, 350/60 ms repeat, nudge, state event.')

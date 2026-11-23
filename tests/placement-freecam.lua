@@ -103,4 +103,67 @@ assert(P.GetFreecam() ~= nil, 'another resource stopping leaves it flying')
 for _, fn in ipairs(W.handlers.onResourceStop or {}) do fn(W.invoker) end
 assert(P.GetFreecam() == nil and ped.frozen == false, 'its owner stopping lands it')
 
-W.rawprint('Placement free camera passed: start, refused restart, flying along the view, NUI hold, scroll speed, taken wheel, ped carried and let go, holdFrozen, owner stop.')
+-- A builder in the default layout while it flies: SHIFT flies up and is not the fine key, ALT is, in
+-- what the builder reads and in its state event. Landed mid-session, SHIFT is the fine key again.
+local PGUP, SHIFT, ALT, RMB, H = 10, 21, 19, 25, 74
+W.aim = { coords = vector3(3.0, 3.0, 0.0), normal = vector3(0.0, 0.0, 1.0) }
+P.StartFreecam({ x = 0.0, y = 0.0, z = 10.0, rx = -45.0, rz = 0.0, speed = 1.0 })
+local done = W.start(function() return P.Line({ hints = false }) end)
+W.settle()
+local fine = W.keysOf(W.lastState()).fine
+assert(fine and fine.keys == 'ALT' and W.keysOf(W.lastState()).fly, 'flying, the state event offers ALT for fine steps')
+local z0 = P.GetFreecam().z
+W.hold[SHIFT] = true
+W.press(PGUP)
+W.frame()
+W.hold[SHIFT] = nil
+assert(P.GetFreecam().z > z0, 'SHIFT flies up')
+assert(W.near(W.lastState().raised, 0.05), 'and PgUp raises a whole step: SHIFT is not the fine key')
+W.hold[ALT] = true
+W.press(PGUP)
+W.frame()
+W.hold[ALT] = nil
+assert(W.near(W.lastState().raised, 0.06), 'ALT makes it 1 cm')
+P.StopFreecam({ instant = true })
+W.frame()
+fine = W.keysOf(W.lastState()).fine
+assert(fine and fine.keys == 'SHIFT' and not W.keysOf(W.lastState()).fly, 'landed, the state event offers SHIFT again')
+W.hold[SHIFT] = true
+W.press(PGUP)
+W.frame()
+W.hold[SHIFT] = nil
+assert(W.near(W.lastState().raised, 0.07), 'and SHIFT makes it 1 cm')
+W.press(RMB)
+W.frame()
+local ok, res = done()
+assert(ok and res == nil, 'RMB cancels')
+
+-- o-link's own card says the same: ALT behind H while it flies, never SHIFT.
+local function cardKeys()
+    local out = {}
+    for _, line in ipairs(W.hints[#W.hints].lines) do
+        for _, seg in ipairs(line) do out[#out + 1] = seg end
+    end
+    return out
+end
+P.StartFreecam({ x = 0.0, y = 0.0, z = 10.0 })
+done = W.start(function() return P.Line() end)
+W.settle()
+W.press(H)
+W.frame()
+local fines, shift = 0, false
+for _, seg in ipairs(cardKeys()) do
+    if seg.desc == 'placement.key.fine' then
+        fines = fines + 1
+        assert(seg.key == 'ALT', 'the card\'s fine key is ALT while it flies')
+    end
+    if seg.key == 'SHIFT' then shift = true end
+end
+assert(fines == 1 and not shift, 'the card lists the fine key once and SHIFT nowhere')
+W.press(RMB)
+W.frame()
+ok, res = done()
+assert(ok and res == nil, 'RMB cancels')
+P.StopFreecam({ instant = true })
+
+W.rawprint('Placement free camera passed: start, refused restart, flying along the view, NUI hold, scroll speed, taken wheel, ped carried and let go, holdFrozen, owner stop, the default fine key while flying.')

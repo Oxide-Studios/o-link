@@ -5,7 +5,7 @@
 -- Layouts:
 --   default  o-link's usual words for builders that run in hand mode without `keys`: LMB places,
 --            ENTER finishes, BACKSPACE takes the last one back, RMB and ESC cancel, the scroll wheel
---            turns, SHIFT gives fine steps
+--            turns, SHIFT gives fine steps (ALT while the free camera flies: SHIFT flies it up)
 --   editor   free-camera editors: LMB or ENTER places, BACKSPACE (or ESC) backs out, Q, E and the
 --            scroll wheel turn, ALT gives fine steps. Never 1 to 5, TAB, Z or T, which inventories,
 --            radial menus and chat take
@@ -61,10 +61,29 @@ local LAYOUTS = {
     },
 }
 
+-- Entries that stand in for a layout's own while the free camera flies, wherever an entry is read.
+-- SHIFT flies the camera up (freecam.lua), so the default layout's fine key is ALT then.
+local FLYING = {
+    default = {
+        fine = { action = 'fine', keys = 'ALT', controls = { 19 }, more = true },
+    },
+}
+
 local byAction = {}
 for name, layout in pairs(LAYOUTS) do
     byAction[name] = {}
     for _, e in ipairs(layout) do byAction[name][e.action] = e end
+end
+
+local function flying()
+    return PlacementFreecam ~= nil and PlacementFreecam.IsActive() == true
+end
+
+-- The entry as it is read now.
+local function current(layout, e)
+    local swap = FLYING[layout] and FLYING[layout][e.action]
+    if swap and flying() then return swap end
+    return e
 end
 
 ---The layout a builder's options name: `editor`, else `default`.
@@ -73,7 +92,8 @@ function K.Name(o)
 end
 
 function K.Entry(layout, action)
-    return byAction[layout] and byAction[layout][action] or nil
+    local e = byAction[layout] and byAction[layout][action]
+    return e and current(layout, e) or nil
 end
 
 local function controlsOf(e)
@@ -91,7 +111,7 @@ end
 function K.Controls(layout)
     local out, seen = {}, {}
     for _, e in ipairs(LAYOUTS[layout] or {}) do
-        for _, c in ipairs(controlsOf(e)) do
+        for _, c in ipairs(controlsOf(current(layout, e))) do
             if not seen[c] then
                 seen[c] = true
                 out[#out + 1] = c
@@ -199,7 +219,8 @@ end
 function K.Table(layout)
     if not LAYOUTS[layout] then return nil end
     local out = {}
-    for _, e in ipairs(LAYOUTS[layout]) do
+    for _, own in ipairs(LAYOUTS[layout]) do
+        local e = current(layout, own)
         out[#out + 1] = { action = e.action, keys = e.keys, controls = controlsOf(e), more = e.more == true or nil }
     end
     return out

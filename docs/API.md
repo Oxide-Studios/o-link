@@ -394,7 +394,7 @@ Every hand-mode key comes from one table per layout ([`keys.lua`](../modules/pla
 | `pin` | F | F | yes |
 | `nudge` | Arrows | ↑↓←→ | yes |
 | `raise` | PgUp, PgDn | PgUp / PgDn | yes |
-| `fine` | ALT | SHIFT | yes |
+| `fine` | ALT | SHIFT; ALT while the [free camera](#free-camera) flies, because SHIFT flies it up | yes |
 | `more` | H | H | |
 
 The `editor` layout never reads TAB, 1 to 5, Z or T, which inventories, radial menus and chat take.
