@@ -65,7 +65,7 @@ end
 
 ## Circular Provider/Consumer Pattern
 
-A "circular" resource declares `o-link` in its `dependencies { ... }` AND provides an o-link namespace (today: `oxide-dispatch`, `oxide-banking`, `oxide-tablet`, `oxide-phone`, `oxide-gangs`, `oxide-medical`, `oxide-logger`, `oxide-hud`).
+A "circular" resource declares `o-link` in its `dependencies { ... }` AND provides an o-link namespace (today: `oxide-dispatch`, `oxide-banking`, `oxide-tablet`, `oxide-phone`, `oxide-gangs`, `oxide-medical`, `oxide-logger`, `oxide-hud`, `oxide-police`).
 
 ### The cross-VM snapshot trap
 
@@ -132,7 +132,9 @@ o-link/
 |   |-- defaults_client.lua
 |   |-- loader_server.lua
 |   |-- loader_client.lua
+|   |-- update_lib.lua
 |   |-- version_check.lua
+|   |-- catalogue_check.lua
 |   |-- known_providers.lua
 |   `-- diag_server.lua
 |-- lifecycle/
@@ -169,6 +171,7 @@ o-link/
     |-- phone/
     |-- clothing/
     |-- dispatch/
+    |-- mdt/
     |-- doorlock/
     |-- housing/
     |-- bossmenu/
@@ -219,7 +222,7 @@ Because of that same protection, a customer who updates keeps the `config.lua` t
 
 `Config.Placement` sets the colors the placement builders draw: `Palette` (`'default'` or `'colorblind'`) and `Colors` (per-role `{ r, g, b }` overrides on top of the palette). `modules/placement/client.lua` reads it on the client, since `config.lua` is a shared script, and resolves it once at load, so nothing is synced or read per frame. A missing `Config.Placement` or key means the default palette, which is exactly the original look. Each player can replace the server palette for themselves with `/olink:placementcolors default|colorblind|reset`, stored in the client's resource KVP (`placement:palette`). Roles and preset values are listed under the placement module in [`API.md`](API.md).
 
-`modules/placement/` is one namespace across several files. `client.lua` (and `gizmo/client.lua`) hold the builders as they have always run, and load through the `modules/placement/**/client.lua` glob. The files beside it load by name, after it, in this order: `keys.lua` (the key layouts), `surface.lua` (mounting math, no natives), `freecam.lua` (the free camera), `hand.lua` (hand mode's shared loop), `hold.lua` (Coord, GhostPed, GhostVehicle and GhostObject in hand mode), `pick.lua` (Entity in hand mode), `line.lua` (`Line`) and `path.lua` (`Path`, and `Polygon` in hand mode). They share one session through `PlacementCore`, which `client.lua` defines, and register their functions onto the same `placement` namespace. `client.lua` hands a builder to hand mode only when the caller passes one of the new options, so every caller that passes none runs exactly the code it ran before.
+`modules/placement/` is one namespace across several files. `client.lua` (and `gizmo/client.lua`) hold the builders as they ran before 1.14.0, and load through the `modules/placement/**/client.lua` glob. The files beside it load by name, after it, in this order: `keys.lua` (the key layouts), `surface.lua` (mounting math, no natives), `freecam.lua` (the free camera), `hand.lua` (hand mode's shared loop), `hold.lua` (Coord, GhostPed, GhostVehicle and GhostObject in hand mode), `pick.lua` (Entity in hand mode), `line.lua` (`Line`) and `path.lua` (`Path`, and `Polygon` in hand mode). They share one session through `PlacementCore`, which `client.lua` defines, and register their functions onto the same `placement` namespace. `client.lua` hands a builder to hand mode only when the caller passes an option that switches it on (listed under Hand mode in [`API.md`](API.md)), so every caller that passes none runs exactly the code it ran before 1.14.0.
 
 `Config.Overrides` is consumed during implementation selection. When an override is set for a namespace, only the matching implementation is allowed to load for that namespace and normal priority blocker guards are bypassed for that selected implementation.
 

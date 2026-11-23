@@ -6,7 +6,7 @@ Its public API is organized into small namespaces such as `framework`, `characte
 
 ## Current State
 
-- The resource is real and substantial. It ships 42 top-level module folders under [`modules`](./modules), 4 lifecycle adapters under [`lifecycle`](./lifecycle), and internal docs under [`docs`](./docs).
+- The resource is real and substantial. It ships 43 top-level module folders under [`modules`](./modules), 4 lifecycle adapters under [`lifecycle`](./lifecycle), and internal docs under [`docs`](./docs).
 - The bridge exports a single shared object through `exports('olink', ...)` in [`core/shared.lua`](./core/shared.lua).
 - Module implementations are loaded by `fxmanifest.lua` glob patterns and self-register with `olink._register(...)`.
 - `Config.Debug` is implemented and controls loader logging.
@@ -59,8 +59,7 @@ When the server starts, o-link checks for a newer version and prints a notice in
 
 The automatic download cannot create new folders. When a release adds folders, it prints `this release must be installed manually` and changes nothing.
 
-- **On 1.13.3 or older:** the release after 1.13.3 that adds the police records namespace (`olink.mdt`) also adds three folders: `modules/mdt`, `modules/mdt/_default` and `modules/mdt/oxide-police`. Install it by hand once. That takes you straight to the latest version, including the 14 folders 1.12.0 added if you are on 1.11.0 or older.
-- **On 1.12.0 or newer:** 1.12.1 to 1.13.3 add no folders, so the automatic download applies them. Without `AutoDownloadUpdates`, install it by hand as below.
+- **On 1.13.3 or older:** 1.14.0 adds the police records namespace (`olink.mdt`) and with it three folders: `modules/mdt`, `modules/mdt/_default` and `modules/mdt/oxide-police`. Install it by hand once. That takes you straight to the latest version, including the 14 folders 1.12.0 added if you are on 1.11.0 or older.
 - **On 1.11.0 or older:** 1.12.0 added 14 folders, so install by hand once. That takes you straight to the latest version.
 
 To install by hand:
