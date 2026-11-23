@@ -32,7 +32,8 @@ for _,method in ipairs({'GetExposureAt','GetPlayerExposure'}) do
     end
 end
 olink._register('weather',api,RESOURCE)
-for _,event in ipairs({'timeChanged','clockProgress','weatherChanged','zoneWeatherChanged','seasonChanged','blackoutChanged','alertsChanged'}) do
+for _,event in ipairs({'timeChanged','clockProgress','weatherChanged','zoneWeatherChanged','seasonChanged','blackoutChanged','alertsChanged',
+    'disasterStarted','disasterPhaseChanged','disasterEnded'}) do
     AddEventHandler('oxide:weather:'..event,function(...)
         if Available() then TriggerEvent('olink:server:weather:'..event,...) end
     end)

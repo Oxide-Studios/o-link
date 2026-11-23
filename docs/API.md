@@ -804,7 +804,7 @@ local ok, reason = weather.SetWeather('RAIN', adminSource)
 local report = weather.GenerateWeazelReport('paleto', { unit = 'F' })
 ```
 
-Normalized server events: `olink:server:weather:timeChanged`, `clockProgress`, `weatherChanged`, `zoneWeatherChanged`, `seasonChanged`, `blackoutChanged`, `alertsChanged`, `ready`, and `stopped` (all use the same prefix). `clockProgress` is `{ minutes, frozen }`, where minutes is cumulative simulated time since the provider boot; it does not increase on manual SetTime. Client lifecycle events are `olink:client:weather:ready` and `stopped`.
+Normalized server events: `olink:server:weather:timeChanged`, `clockProgress`, `weatherChanged`, `zoneWeatherChanged`, `seasonChanged`, `blackoutChanged`, `alertsChanged`, `disasterStarted`, `disasterPhaseChanged`, `disasterEnded`, `ready`, and `stopped` (all use the same prefix). The three disaster events come from oxide-weather: `disasterStarted` carries the disaster (`id`, `type`, `coords`, `radius`, `intensity`, `phase`, `timings`, `zones`, `source`), `disasterPhaseChanged` is `{ id, type, phase, previous }` and `disasterEnded` is `{ id, type, reason }`. `clockProgress` is `{ minutes, frozen }`, where minutes is cumulative simulated time since the provider boot; it does not increase on manual SetTime. Client lifecycle events are `olink:client:weather:ready` and `stopped`.
 
 Client cover observations cannot be treated as a server collision oracle. The weather service binds leases to the selected nearby source, registered coordinates and routing bucket, validates freshness, and derives modifiers itself. Server-configured covered areas override probe reports.
 
