@@ -340,7 +340,9 @@ local list = veh.GetByOwner('char1:abc')
 local byPlate = {}
 for _, r in ipairs(list) do byPlate[r.plate] = r end
 check(#list == 3, 'esx GetByOwner lists the owner\'s vehicles')
-check(byPlate['ESX 001'].model == -1622444098 and byPlate['ESX 002'].model == 1234, 'esx GetByOwner reads the model from the vehicle JSON')
+check(byPlate['ESX 001'].model == nil and byPlate['ESX 002'].model == nil, 'esx GetByOwner leaves model nil, as before 1.15.0')
+check(byPlate['ESX 001'].modelHash == -1622444098 and byPlate['ESX 002'].modelHash == 1234, 'esx GetByOwner reads modelHash from the vehicle JSON')
+check(math.type(byPlate['ESX 003'].modelHash) == 'integer', 'esx modelHash is an integer')
 check(byPlate['ESX 001'].state == 1 and byPlate['ESX 002'].state == 0 and byPlate['ESX 003'].state == 2, 'esx GetByOwner state is a number, impounded stays 2')
 check(byPlate['ESX 003'].type == 'boat', 'esx GetByOwner type')
 

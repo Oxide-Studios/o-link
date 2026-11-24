@@ -111,8 +111,14 @@ olink._register('vehicles', {
             { charId })
         if not rows then return {} end
         for i, row in ipairs(rows) do
-            -- The model is inside the `vehicle` JSON, as the hash the vehicle was saved with.
-            rows[i] = { plate = row.plate, model = DecodeProps(row.vehicle).model, type = row.type or 'car', state = tonumber(row.state) }
+            -- ESX keeps no model name, only the hash inside the `vehicle` JSON.
+            rows[i] = {
+                plate = row.plate,
+                model = nil,
+                modelHash = math.tointeger(tonumber(DecodeProps(row.vehicle).model)),
+                type = row.type or 'car',
+                state = tonumber(row.state),
+            }
         end
         return rows
     end,
