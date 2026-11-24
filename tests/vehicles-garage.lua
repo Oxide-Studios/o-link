@@ -314,6 +314,14 @@ rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID3').state = 0
 check(olink.vehicles.ReturnToGarage('TWIN1') == true, 'qb ReturnToGarage of a shared plate')
 check(rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID1').state == 1, 'qb the row taken out is back')
 check(rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID3').state == 0, 'qb the other owner\'s out row is left alone')
+check(olink.vehicles.ReturnToGarage('TWIN1') == false, 'qb a second return of a shared plate does nothing')
+check(rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID3').state == 0, 'qb and the other owner\'s row stays out')
+-- A take-out o-link does not remember (it restarted since): a plate on one row goes back, a shared one does not.
+Load({ ['qb-core'] = 'started', ['qb-garages'] = 'started' }, { 'modules/vehicles/qb-garages/server.lua' })
+check(olink.vehicles.ReturnToGarage('TWIN1') == false, 'qb an unremembered shared plate is left out')
+playerVehicles({ { id = 8, citizenid = 'CID1', plate = 'SOLO1', vehicle = 'futo', mods = J({}), state = 0 } })
+Load({ ['qb-core'] = 'started', ['qb-garages'] = 'started' }, { 'modules/vehicles/qb-garages/server.lua' })
+check(olink.vehicles.ReturnToGarage('SOLO1') == true and rowOf('player_vehicles', 'SOLO1').state == 1, 'qb an unremembered plate on one row goes back')
 
 -- ESX: owned_vehicles, model and props in the `vehicle` JSON, `stored` a TINYINT(1) ----------
 local function ownedVehicles(withState)

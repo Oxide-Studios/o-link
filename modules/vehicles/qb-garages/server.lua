@@ -278,12 +278,13 @@ olink._register('vehicles', {
         if not plate or plate == '' then return false end
         local id = takenIds[plate]
         takenIds[plate] = nil
-        local affected
-        if id then
-            affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE id = ? AND state = 0', { id })
-        else
-            affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE plate = ? AND state = 0', { plate })
+        if not id then
+            -- Taken out before o-link last started: only a plate on one row says which row it was.
+            local rows = MySQL.query.await('SELECT id FROM player_vehicles WHERE plate = ?', { plate }) or {}
+            if #rows ~= 1 then return false end
+            id = rows[1].id
         end
+        local affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE id = ? AND state = 0', { id })
         return (affected or 0) > 0
     end,
 
