@@ -421,6 +421,10 @@ local function oxideVehicles()
             return true
         end,
         GetVehicleOwner = function(plate) return garage[plate] and garage[plate].char_id or nil end,
+        RegisterVehicle = function(charId, model, plate, props, vehicleType)
+            garage[plate] = { plate = plate, char_id = charId, model = model, props = props, vehicle_type = vehicleType, state = 0 }
+            return 99
+        end,
     }
 end
 
@@ -453,6 +457,9 @@ missing, missingWhy = veh.TakeOutOfGarage('AB1234', 'NOPE')
 check(missing == false and missingWhy == 'not_found', 'oxide unknown plate')
 check(veh.ReturnToGarage('OX1') == true and garage.OX1.state == 1, 'oxide ReturnToGarage from out')
 check(veh.ReturnToGarage('OX1') == false, 'oxide ReturnToGarage refuses a garaged vehicle')
+check(veh.RegisterVehicle('AB1234', 'sultan', 'OX9', { color1 = 2 }, 'car') == true, 'oxide RegisterVehicle through the state id')
+check(garage.OX9.char_id == 11 and type(garage.OX9.props) == 'string', 'oxide RegisterVehicle stores table props as JSON text')
+check(veh.RegisterVehicle(11, 'blista', 'OX8', nil, 'car') == true and garage.OX8.props == nil, 'oxide RegisterVehicle without props')
 
 -- Installed but stopped, or an older oxide-vehicles without the exports.
 Load({ ['oxide-vehicles'] = 'stopped' }, { OX_FILE })

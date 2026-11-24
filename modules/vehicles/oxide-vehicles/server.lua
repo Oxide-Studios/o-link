@@ -125,6 +125,8 @@ olink._register('vehicles', {
         if not isStarted() then return false end
         local cid = ResolveCharId(charId)
         if not cid then return false end
+        -- owned_vehicles.props is JSON text; oxmysql would spread a table into columns.
+        if type(props) == 'table' then props = json.encode(props) end
         local ok, result = pcall(function() return res:RegisterVehicle(cid, model, plate, props, vehicleType) end)
         return ok and result ~= nil and result ~= false
     end,
