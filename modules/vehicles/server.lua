@@ -104,22 +104,23 @@ olink._register('vehicles', {
     end,
 
     ---Every registered source's flags for a plate, in registration order. `ctx.check` is 'search'
-    ---(a records search), 'plate' or 'vin' (an officer at the car, with `ctx.netId`).
+    ---(a records search), 'plate' or 'vin' (an officer at the car, with `ctx.netId`). A VIN check asks
+    ---with an empty plate when the car shows none: the VIN is read off the car itself.
     ---@param plate string
     ---@param ctx table|nil { check?, netId?, src? }
     ---@return table[] { type, label, severity, plate?, source }
     GetFlags = function(plate, ctx)
-        plate = normalizePlate(plate)
-        if not plate then return {} end
         ctx = type(ctx) == 'table' and ctx or {}
+        local check, netId = CHECKS[ctx.check] and ctx.check or 'search', tonumber(ctx.netId)
+        plate = normalizePlate(plate)
+        if not plate then
+            if check ~= 'vin' or not netId or (type(plate) == 'string' and #plate > 16) then return {} end
+            plate = ''
+        end
         local out = {}
         for _, resource in ipairs(flagOrder) do
             local fn = flagSources[resource]
-            local view = {
-                check = CHECKS[ctx.check] and ctx.check or 'search',
-                netId = tonumber(ctx.netId),
-                src = tonumber(ctx.src),
-            }
+            local view = { check = check, netId = netId, src = tonumber(ctx.src) }
             local ok, list = pcall(fn, plate, view)
             if not ok then
                 if Config.Debug then print(('[o-link] vehicle flag source %s failed: %s'):format(resource, tostring(list))) end

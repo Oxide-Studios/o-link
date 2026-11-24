@@ -81,6 +81,19 @@ check('an empty or overlong plate asks nobody', (function()
     vehicles.GetFlags(string.rep('A', 20))
     return #seen == before and #vehicles.GetFlags(nil) == 0
 end)())
+check('a VIN check on a car showing no plate asks with an empty plate', (function()
+    local before = #seen
+    vehicles.GetFlags('        ', { check = 'vin', netId = 77 })
+    local last = seen[#seen]
+    return #seen == before + 1 and last.plate == '' and last.ctx.netId == 77 and last.ctx.check == 'vin'
+end)())
+check('a plate check or search with no plate, or a VIN check with no car, asks nobody', (function()
+    local before = #seen
+    vehicles.GetFlags('', { check = 'plate', netId = 77 })
+    vehicles.GetFlags('', { check = 'search' })
+    vehicles.GetFlags('', { check = 'vin' })
+    return #seen == before
+end)())
 
 invoking = 'oxide-boosting'
 vehicles.RegisterFlagSource(function() return { { type = 'replaced', label = 'replaced' } } end)

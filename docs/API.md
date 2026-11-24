@@ -312,7 +312,7 @@ What other resources know about a plate or a car that no vehicles provider recor
 | `UnregisterFlagSource()` | | `boolean` | Drops the calling resource's source; `false` when it had none |
 | `GetFlags(plate, ctx?)` | `plate: string, ctx?: { check?, netId?, src? }` | `flag[]` | Every source's flags for the plate, in registration order |
 
-- `plate` reaches each source trimmed and upper case; an empty plate, or one longer than 16 characters, asks nobody.
+- `plate` reaches each source trimmed and upper case; an empty plate, or one longer than 16 characters, asks nobody. The one exception is a `'vin'` check with `ctx.netId`: a car showing no plate still has a VIN, so the sources are asked with `plate = ''`.
 - `ctx.check` is `'search'` (a records search, the default), `'plate'` or `'vin'` (an officer at the car; `ctx.netId` is the car). `ctx.src` is the asking player, when there is one. Nothing else in `ctx` is passed on.
 - A flag is `{ type, label, severity?, plate? }`: `type` up to 32 characters, `label` up to 160 (the text an officer reads), `severity` `'info'`, `'warning'` (the default) or `'danger'`, `plate` a related plate (the car's own plate behind a swapped one). `GetFlags` adds `source`, the resource that answered. Entries with no `type` or `label` are skipped, and one source gives at most 10.
 - A source is called synchronously from the asking resource's call, so answer from memory: no database waits. A source that raises is skipped.
