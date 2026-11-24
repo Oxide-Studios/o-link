@@ -302,6 +302,35 @@ Providers: `qbx_vehicles` (Qbox), `qb-garages` (QBCore) and `esx_vehicleshop` (E
 
 `GetResourceName`, `CanTakeOutOfGarage`, `TakeOutOfGarage` and `ReturnToGarage` arrived in 1.15.0. An older o-link has none of them, so check the field is there before calling it, and call `CanTakeOutOfGarage()` before offering a take-out.
 
+### Vehicle flags
+
+What other resources know about a plate or a car that no vehicles provider records, such as a plate reported stolen or a scratched VIN. Any resource registers one flag source; a police resource asks every source when an officer searches a plate or checks a car. Provider-agnostic: it works the same whichever vehicles provider runs, and with none.
+
+| Function | Args | Returns | Description |
+|----------|------|---------|-------------|
+| `RegisterFlagSource(fn)` | `fn(plate, ctx) -> flag[]` | `boolean` | Registers, or replaces, the calling resource's source. It is dropped when that resource stops, so register again from its own start |
+| `UnregisterFlagSource()` | | `boolean` | Drops the calling resource's source; `false` when it had none |
+| `GetFlags(plate, ctx?)` | `plate: string, ctx?: { check?, netId?, src? }` | `flag[]` | Every source's flags for the plate, in registration order |
+
+- `plate` reaches each source trimmed and upper case; an empty plate, or one longer than 16 characters, asks nobody.
+- `ctx.check` is `'search'` (a records search, the default), `'plate'` or `'vin'` (an officer at the car; `ctx.netId` is the car). `ctx.src` is the asking player, when there is one. Nothing else in `ctx` is passed on.
+- A flag is `{ type, label, severity?, plate? }`: `type` up to 32 characters, `label` up to 160 (the text an officer reads), `severity` `'info'`, `'warning'` (the default) or `'danger'`, `plate` a related plate (the car's own plate behind a swapped one). `GetFlags` adds `source`, the resource that answered. Entries with no `type` or `label` are skipped, and one source gives at most 10.
+- A source is called synchronously from the asking resource's call, so answer from memory: no database waits. A source that raises is skipped.
+- Arrived after 1.15.0; an older o-link has no `GetFlags`, so check the field is there before calling it.
+
+```lua
+-- The resource that knows (server)
+olink.vehicles.RegisterFlagSource(function(plate, ctx)
+    if stolenPlates[plate] then
+        return { { type = 'plate_stolen', label = 'Plate reported stolen', severity = 'danger' } }
+    end
+    return {}
+end)
+
+-- The police resource (server)
+local flags = olink.vehicles.GetFlags and olink.vehicles.GetFlags(plate, { check = 'search', src = source }) or {}
+```
+
 ## Module: vehicleproperties (client only)
 
 Registered from [`../modules/vehicles/properties/client.lua`](../modules/vehicles/properties/client.lua).

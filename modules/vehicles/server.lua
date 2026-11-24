@@ -40,3 +40,107 @@ olink._register('vehicles', {
         return plates
     end,
 })
+
+-- Vehicle flags: what other resources know about a plate or a car that no vehicles provider records,
+-- such as a stolen plate or a scratched VIN. A resource registers one flag source; a police
+-- resource asks every source at search time. Sources are kept by the resource that registered them
+-- and dropped when it stops, so a restart registers again.
+
+local FLAG_LIMIT = 10
+local SEVERITIES = { info = true, warning = true, danger = true }
+local CHECKS = { search = true, plate = true, vin = true }
+local flagSources = {}   -- [resource] = function or function reference
+local flagOrder = {}     -- resource names, in the order they registered
+
+local function callable(fn)
+    local kind = type(fn)
+    return kind == 'function' or (kind == 'table' and getmetatable(fn) ~= nil)
+end
+
+local function text(value, max)
+    if type(value) ~= 'string' then return nil end
+    value = value:gsub('[%c]', ' '):match('^%s*(.-)%s*$')
+    if value == '' then return nil end
+    return value:sub(1, max)
+end
+
+local function normalizePlate(plate)
+    if type(plate) ~= 'string' then return nil end
+    plate = plate:match('^%s*(.-)%s*$'):upper()
+    if plate == '' or #plate > 16 then return nil end
+    return plate
+end
+
+local function dropFlagSource(resource)
+    if not flagSources[resource] then return false end
+    flagSources[resource] = nil
+    for i = #flagOrder, 1, -1 do
+        if flagOrder[i] == resource then table.remove(flagOrder, i) end
+    end
+    return true
+end
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then dropFlagSource(resource) end
+end)
+
+olink._register('vehicles', {
+    ---Registers (or replaces) the calling resource's flag source: `fn(plate, ctx)` returns a list of
+    ---`{ type, label, severity?, plate? }`. It is called synchronously, so it must answer from memory.
+    ---@param fn function
+    ---@return boolean
+    RegisterFlagSource = function(fn)
+        if not callable(fn) then return false end
+        local resource = GetInvokingResource() or GetCurrentResourceName()
+        if not flagSources[resource] then flagOrder[#flagOrder + 1] = resource end
+        flagSources[resource] = fn
+        return true
+    end,
+
+    ---Drops the calling resource's flag source.
+    ---@return boolean
+    UnregisterFlagSource = function()
+        return dropFlagSource(GetInvokingResource() or GetCurrentResourceName())
+    end,
+
+    ---Every registered source's flags for a plate, in registration order. `ctx.check` is 'search'
+    ---(a records search), 'plate' or 'vin' (an officer at the car, with `ctx.netId`).
+    ---@param plate string
+    ---@param ctx table|nil { check?, netId?, src? }
+    ---@return table[] { type, label, severity, plate?, source }
+    GetFlags = function(plate, ctx)
+        plate = normalizePlate(plate)
+        if not plate then return {} end
+        ctx = type(ctx) == 'table' and ctx or {}
+        local out = {}
+        for _, resource in ipairs(flagOrder) do
+            local fn = flagSources[resource]
+            local view = {
+                check = CHECKS[ctx.check] and ctx.check or 'search',
+                netId = tonumber(ctx.netId),
+                src = tonumber(ctx.src),
+            }
+            local ok, list = pcall(fn, plate, view)
+            if not ok then
+                if Config.Debug then print(('[o-link] vehicle flag source %s failed: %s'):format(resource, tostring(list))) end
+            elseif type(list) == 'table' then
+                local taken = 0
+                for _, flag in ipairs(list) do
+                    if taken >= FLAG_LIMIT then break end
+                    local kind, label = type(flag) == 'table' and text(flag.type, 32), type(flag) == 'table' and text(flag.label, 160)
+                    if kind and label then
+                        taken = taken + 1
+                        out[#out + 1] = {
+                            type = kind,
+                            label = label,
+                            severity = SEVERITIES[flag.severity] and flag.severity or 'warning',
+                            plate = normalizePlate(flag.plate),
+                            source = resource,
+                        }
+                    end
+                end
+            end
+        end
+        return out
+    end,
+})

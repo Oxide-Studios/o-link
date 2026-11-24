@@ -130,8 +130,12 @@ stub('vehicles', {
     'AddSharedVehicle', 'RemoveSharedVehicle', 'GetSharedVehicles',
     'IsOwnedBy', 'GetOwnedPlates', 'TransferOwnership',
     'GetResourceName', 'CanTakeOutOfGarage', 'TakeOutOfGarage', 'ReturnToGarage',
+    'RegisterFlagSource', 'UnregisterFlagSource', 'GetFlags',
 }, {
     GetResourceName = 'none',
+    RegisterFlagSource = false,
+    UnregisterFlagSource = false,
+    GetFlags = function() return {} end,
     CanTakeOutOfGarage = false,
     TakeOutOfGarage = function() return false, 'unsupported' end,
     ReturnToGarage = false,

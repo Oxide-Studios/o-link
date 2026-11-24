@@ -13,6 +13,8 @@ Config = { Debug = false, Overrides = {} }
 IsDuplicityVersion = function() return true end
 local states, exportsByResource = {}, {}
 GetResourceState = function(name) return states[name] or 'missing' end
+GetCurrentResourceName = function() return 'o-link' end
+AddEventHandler = function() end
 print = function() end
 
 exports = setmetatable({}, {
