@@ -1,7 +1,12 @@
 if not olink._guardImpl('Vehicles', 'qb-garages', 'qb-core') then return end
 if not olink._hasOverride('Vehicles') and GetResourceState('qbx_core') == 'started' then return end
 
+-- The garage script that reads player_vehicles.state as garaged or out.
+local GARAGE = 'qb-garages'
+
 local columnCache = {}
+-- [plate] = the row TakeOutOfGarage took out, so ReturnToGarage puts back that row only.
+local takenIds = {}
 
 ---An impound fee that was taken but could not be given back: an error log, and an alert to
 ---every admin online so it can be paid back by hand.
@@ -48,7 +53,17 @@ local function RandomPlate()
     return digits(1) .. letters(2) .. digits(3) .. letters(2)
 end
 
+local function DecodeProps(raw)
+    if type(raw) == 'table' then return raw end
+    if type(raw) ~= 'string' or raw == '' then return {} end
+    local ok, decoded = pcall(json.decode, raw)
+    return ok and type(decoded) == 'table' and decoded or {}
+end
+
 olink._register('vehicles', {
+    ---@return string
+    GetResourceName = function() return 'qb-garages' end,
+
     ---@param plate string
     ---@param limit number|nil
     ---@return table[]
@@ -213,6 +228,64 @@ olink._register('vehicles', {
         plate = NormalizePlate(plate)
         if not plate or plate == '' then return nil end
         return MySQL.scalar.await('SELECT state FROM player_vehicles WHERE plate = ? LIMIT 1', { plate })
+    end,
+
+    ---Whether TakeOutOfGarage can be used: qb-garages reads the state it writes.
+    ---@return boolean
+    CanTakeOutOfGarage = function()
+        return GetResourceState(GARAGE) == 'started'
+    end,
+
+    ---Move one garaged vehicle of this owner to out. Plates are not unique in this table, so
+    ---the owner's row is picked first and updated by its id while it is still garaged.
+    ---@param ownerId string citizenid
+    ---@param plate string
+    ---@return table|false vehicle { plate, model, props, fuel, engine, body }
+    ---@return string|nil reason 'unsupported'|'not_found'|'not_owner'|'not_garaged'
+    TakeOutOfGarage = function(ownerId, plate)
+        if GetResourceState(GARAGE) ~= 'started' then return false, 'unsupported' end
+        plate = NormalizePlate(plate)
+        if not ownerId or not plate or plate == '' then return false, 'not_found' end
+
+        local rows = MySQL.query.await('SELECT * FROM player_vehicles WHERE plate = ?', { plate }) or {}
+        if #rows == 0 then return false, 'not_found' end
+        local row
+        for _, r in ipairs(rows) do
+            if r.citizenid == ownerId and (not row or tonumber(r.state) == 1) then row = r end
+        end
+        if not row then return false, 'not_owner' end
+
+        local affected = MySQL.update.await(
+            'UPDATE player_vehicles SET state = 0 WHERE id = ? AND citizenid = ? AND state = 1',
+            { row.id, ownerId })
+        if not affected or affected == 0 then return false, 'not_garaged' end
+        takenIds[plate] = row.id
+        return {
+            plate  = row.plate,
+            model  = row.vehicle,
+            props  = DecodeProps(row.mods),
+            fuel   = tonumber(row.fuel),
+            engine = tonumber(row.engine),
+            body   = tonumber(row.body),
+        }
+    end,
+
+    ---Put an out vehicle back in its garage, only while it is out.
+    ---@param plate string
+    ---@return boolean
+    ReturnToGarage = function(plate)
+        plate = NormalizePlate(plate)
+        if not plate or plate == '' then return false end
+        local id = takenIds[plate]
+        takenIds[plate] = nil
+        if not id then
+            -- Taken out before o-link last started: only a plate on one row says which row it was.
+            local rows = MySQL.query.await('SELECT id FROM player_vehicles WHERE plate = ?', { plate }) or {}
+            if #rows ~= 1 then return false end
+            id = rows[1].id
+        end
+        local affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE id = ? AND state = 0', { id })
+        return (affected or 0) > 0
     end,
 
     ---@param plate string

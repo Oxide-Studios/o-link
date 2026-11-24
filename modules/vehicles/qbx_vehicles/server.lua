@@ -1,5 +1,8 @@
 if not olink._guardImpl('Vehicles', 'qbx_vehicles', 'qbx_core') then return end
 
+-- The garage script that reads player_vehicles.state as garaged or out.
+local GARAGE = 'qbx_garages'
+
 local columnCache = {}
 
 ---An impound fee that was taken but could not be given back: an error log, and an alert to
@@ -67,7 +70,17 @@ local function RandomPlate()
     return digits(1) .. letters(2) .. digits(3) .. letters(2)
 end
 
+local function DecodeProps(raw)
+    if type(raw) == 'table' then return raw end
+    if type(raw) ~= 'string' or raw == '' then return {} end
+    local ok, decoded = pcall(json.decode, raw)
+    return ok and type(decoded) == 'table' and decoded or {}
+end
+
 olink._register('vehicles', {
+    ---@return string
+    GetResourceName = function() return 'qbx_vehicles' end,
+
     ---@param plate string
     ---@param limit number|nil
     ---@return table[]
@@ -264,6 +277,58 @@ olink._register('vehicles', {
         plate = NormalizePlate(plate)
         if not plate or plate == '' then return nil end
         return MySQL.scalar.await('SELECT state FROM player_vehicles WHERE plate = ? LIMIT 1', { plate })
+    end,
+
+    ---Whether TakeOutOfGarage can be used: qbx_garages reads the state it writes.
+    ---@return boolean
+    CanTakeOutOfGarage = function()
+        return GetResourceState(GARAGE) == 'started'
+    end,
+
+    ---Move one garaged vehicle of this owner to out, in one conditional UPDATE.
+    ---@param ownerId string citizenid
+    ---@param plate string
+    ---@return table|false vehicle { plate, model, props, fuel, engine, body }
+    ---@return string|nil reason 'unsupported'|'not_found'|'not_owner'|'not_garaged'
+    TakeOutOfGarage = function(ownerId, plate)
+        if GetResourceState(GARAGE) ~= 'started' then return false, 'unsupported' end
+        plate = NormalizePlate(plate)
+        if not ownerId or not plate or plate == '' then return false, 'not_found' end
+
+        local affected = MySQL.update.await(
+            'UPDATE player_vehicles SET state = 0 WHERE plate = ? AND citizenid = ? AND state = 1',
+            { plate, ownerId })
+        if not affected or affected == 0 then
+            local owner = MySQL.scalar.await('SELECT citizenid FROM player_vehicles WHERE plate = ? LIMIT 1', { plate })
+            if not owner then return false, 'not_found' end
+            if owner ~= ownerId then return false, 'not_owner' end
+            return false, 'not_garaged'
+        end
+
+        local row = MySQL.single.await('SELECT * FROM player_vehicles WHERE plate = ? LIMIT 1', { plate })
+        if not row then return false, 'not_found' end
+        TriggerEvent('qbx_vehicles:server:vehicleSaved', row.id)
+        return {
+            plate  = row.plate,
+            model  = row.vehicle,
+            props  = DecodeProps(row.mods),
+            fuel   = tonumber(row.fuel),
+            engine = tonumber(row.engine),
+            body   = tonumber(row.body),
+        }
+    end,
+
+    ---Put an out vehicle back in its garage, only while it is out.
+    ---@param plate string
+    ---@return boolean
+    ReturnToGarage = function(plate)
+        plate = NormalizePlate(plate)
+        if not plate or plate == '' then return false end
+        local affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE plate = ? AND state = 0', { plate })
+        if not affected or affected == 0 then return false end
+        local vehicleId = ResolveVehicleIdByPlate(plate)
+        if vehicleId then TriggerEvent('qbx_vehicles:server:vehicleSaved', vehicleId) end
+        return true
     end,
 
     ---@param plate string
