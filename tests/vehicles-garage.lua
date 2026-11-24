@@ -309,6 +309,11 @@ local twinAgain, twinWhy = olink.vehicles.TakeOutOfGarage('CID1', 'TWIN1')
 check(twinAgain == false and twinWhy == 'not_garaged', 'qb a second take-out of the shared plate is refused')
 local twinOther, twinOtherWhy = olink.vehicles.TakeOutOfGarage('CID9', 'TWIN1')
 check(twinOther == false and twinOtherWhy == 'not_owner', 'qb a shared plate nobody of that owner holds')
+-- The other owner's row with that plate is out too: the return puts back only the row taken out.
+rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID3').state = 0
+check(olink.vehicles.ReturnToGarage('TWIN1') == true, 'qb ReturnToGarage of a shared plate')
+check(rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID1').state == 1, 'qb the row taken out is back')
+check(rowOf('player_vehicles', 'TWIN1', 'citizenid', 'CID3').state == 0, 'qb the other owner\'s out row is left alone')
 
 -- ESX: owned_vehicles, model and props in the `vehicle` JSON, `stored` a TINYINT(1) ----------
 local function ownedVehicles(withState)

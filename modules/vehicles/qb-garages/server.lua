@@ -5,6 +5,8 @@ if not olink._hasOverride('Vehicles') and GetResourceState('qbx_core') == 'start
 local GARAGE = 'qb-garages'
 
 local columnCache = {}
+-- [plate] = the row TakeOutOfGarage took out, so ReturnToGarage puts back that row only.
+local takenIds = {}
 
 ---An impound fee that was taken but could not be given back: an error log, and an alert to
 ---every admin online so it can be paid back by hand.
@@ -257,6 +259,7 @@ olink._register('vehicles', {
             'UPDATE player_vehicles SET state = 0 WHERE id = ? AND citizenid = ? AND state = 1',
             { row.id, ownerId })
         if not affected or affected == 0 then return false, 'not_garaged' end
+        takenIds[plate] = row.id
         return {
             plate  = row.plate,
             model  = row.vehicle,
@@ -273,7 +276,14 @@ olink._register('vehicles', {
     ReturnToGarage = function(plate)
         plate = NormalizePlate(plate)
         if not plate or plate == '' then return false end
-        local affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE plate = ? AND state = 0', { plate })
+        local id = takenIds[plate]
+        takenIds[plate] = nil
+        local affected
+        if id then
+            affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE id = ? AND state = 0', { id })
+        else
+            affected = MySQL.update.await('UPDATE player_vehicles SET state = 1 WHERE plate = ? AND state = 0', { plate })
+        end
         return (affected or 0) > 0
     end,
 
