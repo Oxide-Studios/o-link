@@ -129,7 +129,12 @@ stub('vehicles', {
     'GetKeysForPlayer', 'IsVehicleLocked', 'SetVehicleLocked', 'RepairVehicle',
     'AddSharedVehicle', 'RemoveSharedVehicle', 'GetSharedVehicles',
     'IsOwnedBy', 'GetOwnedPlates', 'TransferOwnership',
+    'GetResourceName', 'CanTakeOutOfGarage', 'TakeOutOfGarage', 'ReturnToGarage',
 }, {
+    GetResourceName = 'none',
+    CanTakeOutOfGarage = false,
+    TakeOutOfGarage = function() return false, 'unsupported' end,
+    ReturnToGarage = false,
     IsOwnedBy = false,
     GetOwnedPlates = function() return {} end,
     TransferOwnership = false,

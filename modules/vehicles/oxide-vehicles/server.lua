@@ -325,6 +325,61 @@ olink._register('vehicles', {
         return ok == true and result == true
     end,
 
+    ---Whether TakeOutOfGarage can be used: oxide-vehicles is its own garage.
+    ---@return boolean
+    CanTakeOutOfGarage = function()
+        return isStarted()
+    end,
+
+    ---Move one garaged vehicle of this owner to out, atomically in oxide-vehicles.
+    ---@param identifier string stateId or char_id
+    ---@param plate string
+    ---@return table|false vehicle { plate, model, props, fuel, engine, body }
+    ---@return string|nil reason 'unsupported'|'not_found'|'not_owner'|'not_garaged'
+    TakeOutOfGarage = function(identifier, plate)
+        if not isStarted() then return false, 'unsupported' end
+        plate = NormalizePlate(plate)
+        if not identifier or not plate or plate == '' then return false, 'not_found' end
+        local charId = ResolveCharId(identifier)
+        if not charId then return false, 'not_owner' end
+
+        local ok, row = pcall(function() return res:TakeOutOfGarage(charId, plate) end)
+        if not ok then return false, 'unsupported' end
+        if type(row) ~= 'table' then
+            local okOwner, owner = pcall(function() return res:GetVehicleOwner(plate) end)
+            if not okOwner or owner == nil then return false, 'not_found' end
+            if tonumber(owner) ~= charId then return false, 'not_owner' end
+            return false, 'not_garaged'
+        end
+
+        local props = {}
+        if type(row.props) == 'string' and row.props ~= '' then
+            local okp, decoded = pcall(json.decode, row.props)
+            if okp and type(decoded) == 'table' then props = decoded end
+        elseif type(row.props) == 'table' then
+            props = row.props
+        end
+        return {
+            plate  = row.plate,
+            model  = row.model,
+            props  = props,
+            fuel   = tonumber(row.fuel),
+            engine = tonumber(row.engine_health),
+            body   = tonumber(row.body_health),
+        }
+    end,
+
+    ---Put an out vehicle back in its garage, only while it is out.
+    ---@param plate string
+    ---@return boolean
+    ReturnToGarage = function(plate)
+        plate = NormalizePlate(plate)
+        if not plate or plate == '' then return false end
+        if not isStarted() then return false end
+        local ok, result = pcall(function() return res:ReturnToGarage(plate) end)
+        return (ok and result) and true or false
+    end,
+
     ---@param plate string
     ---@return boolean
     RepairVehicle = function(plate)

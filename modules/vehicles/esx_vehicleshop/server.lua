@@ -1,5 +1,8 @@
 if not olink._guardImpl('Vehicles', 'esx_vehicleshop', 'es_extended') then return end
 
+-- The garage script that reads owned_vehicles.stored as garaged or out.
+local GARAGE = 'esx_garage'
+
 local columnCache = {}
 
 local function NormalizePlate(plate)
@@ -39,7 +42,25 @@ local function EsxVehicleType(vehicleType)
     return 'car'
 end
 
+local function DecodeProps(raw)
+    if type(raw) == 'table' then return raw end
+    if type(raw) ~= 'string' or raw == '' then return {} end
+    local ok, decoded = pcall(json.decode, raw)
+    return ok and type(decoded) == 'table' and decoded or {}
+end
+
+---The column holding garaged (1) or out (0): `state` where an install added one, else `stored`.
+---@return string|nil
+local function StateColumn()
+    if ColumnExists('owned_vehicles', 'state') then return 'state' end
+    if ColumnExists('owned_vehicles', 'stored') then return 'stored' end
+    return nil
+end
+
 olink._register('vehicles', {
+    ---@return string
+    GetResourceName = function() return 'esx_vehicleshop' end,
+
     ---@param plate string
     ---@param limit number|nil
     ---@return table[]
@@ -81,10 +102,17 @@ olink._register('vehicles', {
     ---@return table[]
     GetByOwner = function(charId)
         if not charId then return {} end
-        local rows = MySQL.query.await('SELECT plate, type, stored AS state FROM owned_vehicles WHERE owner = ? ORDER BY plate ASC', { charId })
+        local column = StateColumn()
+        -- `+ 0` keeps the state a number: oxmysql reads a TINYINT(1) column as true/false, which
+        -- would turn impounded (2) into false.
+        local state = column and ('(%s + 0)'):format(column) or 'NULL'
+        local rows = MySQL.query.await(
+            ('SELECT plate, vehicle, type, %s AS state FROM owned_vehicles WHERE owner = ? ORDER BY plate ASC'):format(state),
+            { charId })
         if not rows then return {} end
         for i, row in ipairs(rows) do
-            rows[i] = { plate = row.plate, model = nil, type = row.type or 'car', state = row.state }
+            -- The model is inside the `vehicle` JSON, as the hash the vehicle was saved with.
+            rows[i] = { plate = row.plate, model = DecodeProps(row.vehicle).model, type = row.type or 'car', state = tonumber(row.state) }
         end
         return rows
     end,
@@ -294,6 +322,58 @@ olink._register('vehicles', {
             return MySQL.scalar.await('SELECT stored FROM owned_vehicles WHERE plate = ? LIMIT 1', { plate })
         end
         return nil
+    end,
+
+    ---Whether TakeOutOfGarage can be used: esx_garage reads the stored value it writes.
+    ---@return boolean
+    CanTakeOutOfGarage = function()
+        return GetResourceState(GARAGE) == 'started'
+    end,
+
+    ---Move one garaged vehicle of this owner to out, in one conditional UPDATE. The garage it
+    ---was parked in stays set, so ReturnToGarage puts it back there.
+    ---@param ownerId string ESX identifier
+    ---@param plate string
+    ---@return table|false vehicle { plate, model, props } (ESX keeps no fuel, engine or body column)
+    ---@return string|nil reason 'unsupported'|'not_found'|'not_owner'|'not_garaged'
+    TakeOutOfGarage = function(ownerId, plate)
+        if GetResourceState(GARAGE) ~= 'started' then return false, 'unsupported' end
+        local column = StateColumn()
+        if not column then return false, 'unsupported' end
+        plate = NormalizePlate(plate)
+        if not ownerId or not plate or plate == '' then return false, 'not_found' end
+
+        local sets = { column .. ' = 0' }
+        if column == 'state' and ColumnExists('owned_vehicles', 'stored') then sets[#sets + 1] = 'stored = 0' end
+        local affected = MySQL.update.await(
+            ('UPDATE owned_vehicles SET %s WHERE plate = ? AND owner = ? AND %s = 1'):format(table.concat(sets, ', '), column),
+            { plate, ownerId })
+        if not affected or affected == 0 then
+            local owner = MySQL.scalar.await('SELECT owner FROM owned_vehicles WHERE plate = ? LIMIT 1', { plate })
+            if not owner then return false, 'not_found' end
+            if owner ~= ownerId then return false, 'not_owner' end
+            return false, 'not_garaged'
+        end
+
+        local raw = MySQL.scalar.await('SELECT vehicle FROM owned_vehicles WHERE plate = ? LIMIT 1', { plate })
+        local props = DecodeProps(raw)
+        return { plate = plate, model = props.model, props = props }
+    end,
+
+    ---Put an out vehicle back in its garage, only while it is out.
+    ---@param plate string
+    ---@return boolean
+    ReturnToGarage = function(plate)
+        plate = NormalizePlate(plate)
+        if not plate or plate == '' then return false end
+        local column = StateColumn()
+        if not column then return false end
+        local sets = { column .. ' = 1' }
+        if column == 'state' and ColumnExists('owned_vehicles', 'stored') then sets[#sets + 1] = 'stored = 1' end
+        local affected = MySQL.update.await(
+            ('UPDATE owned_vehicles SET %s WHERE plate = ? AND %s = 0'):format(table.concat(sets, ', '), column),
+            { plate })
+        return (affected or 0) > 0
     end,
 
     ---@param plate string

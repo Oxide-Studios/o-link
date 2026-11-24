@@ -283,7 +283,8 @@ Providers: `qbx_vehicles` (Qbox), `qb-garages` (QBCore) and `esx_vehicleshop` (E
 |----------|------|---------|-------------|
 | `SearchByPlate(plate, limit?)` | `plate: string, limit?: number` | `table[]` | Fuzzy plate search joined with owner record |
 | `GetByPlate(plate)` | `plate: string` | `table\|nil` | Vehicle record + owner fields (`charId`, `ownerFirst`, `ownerStateId`, etc.) |
-| `GetByOwner(identifier)` | `identifier: string` (the owner's `character.GetIdentifier`) | `table[]` | Vehicles for an owner |
+| `GetResourceName()` |  | `string` | The vehicles provider in use (`qbx_vehicles`, `qb-garages` or `esx_vehicleshop`), or `'none'` when o-link has none |
+| `GetByOwner(identifier)` | `identifier: string` (the owner's `character.GetIdentifier`) | `table[]` | Vehicles for an owner. Each row: `{ plate, model, type, state }`, `state` 0 out, 1 garaged, 2 impounded. On ESX, `model` is the model hash saved in the `vehicle` JSON (a number); the other providers return the model name. |
 | `IsOwnedBy(src, plate)` | `src: number, plate: string` | `boolean` | Whether the plate belongs to the calling player |
 | `GetOwnedPlates(src)` | `src: number` | `string[]` | Plates owned by the calling player |
 | `GeneratePlate()` |  | `string` | Generate a unique plate per resource conventions |
@@ -295,6 +296,11 @@ Providers: `qbx_vehicles` (Qbox), `qb-garages` (QBCore) and `esx_vehicleshop` (E
 | `RetrieveImpounded(src, vehicleId, lot?)` | `src: number, vehicleId: number\|string, lot?: string` | `boolean, errorReason?` | Validate ownership, deduct any framework-native fee, flip state out of impound. Caller spawns the vehicle from `props` returned by the prior `GetImpoundedVehicles` call. When the framework has no fee column (ESX), the bridge skips fee deduction and the caller is responsible. |
 | `GetVehicleState(plate)` | | `any` | Internal state snapshot |
 | `SaveVehicleProps(plate, propsJson)` | | `boolean` | Persist serialized properties |
+| `CanTakeOutOfGarage()` |  | `boolean` | Whether `TakeOutOfGarage` can be used: true only while the garage script that reads the stored and out state is started (`qbx_garages` on Qbox, `qb-garages` on QBCore, `esx_garage` on ESX). A server whose garage script tracks stored vehicles another way answers false, because a vehicle taken out here would still be in that garage. |
+| `TakeOutOfGarage(identifier, plate)` | `identifier: string` (the owner's `character.GetIdentifier`), `plate: string` | `table\|false, reason?` | Move one garaged vehicle of this owner to out. The change is one conditional update that succeeds only while the vehicle is garaged and belongs to `identifier`, so two calls for one plate never both succeed. Returns `{ plate, model, props, fuel?, engine?, body? }`: `props` is a table; `fuel`, `engine` and `body` are nil where the provider has no such column (ESX has none, and its `model` is the saved hash). Spawning the vehicle is the caller's job. On failure `false, reason`, with `reason` one of `'unsupported'`, `'not_found'`, `'not_owner'` or `'not_garaged'`. On ESX the garage the vehicle was parked in stays set. |
+| `ReturnToGarage(plate)` | `plate: string` | `boolean` | Put an out vehicle back in its garage, only while it is out. The rollback for `TakeOutOfGarage` when the caller could not deliver the vehicle. |
+
+`GetResourceName`, `CanTakeOutOfGarage`, `TakeOutOfGarage` and `ReturnToGarage` arrived in 1.15.0. An older o-link has none of them, so check the field is there before calling it, and call `CanTakeOutOfGarage()` before offering a take-out.
 
 ## Module: vehicleproperties (client only)
 
