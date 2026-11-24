@@ -128,7 +128,11 @@ olink._register('vehicles', {
         -- owned_vehicles.props is JSON text; oxmysql would spread a table into columns.
         if type(props) == 'table' then props = json.encode(props) end
         local ok, result = pcall(function() return res:RegisterVehicle(cid, model, plate, props, vehicleType) end)
-        return ok and result ~= nil and result ~= false
+        if not ok or result == nil or result == false then return false end
+        -- oxide-vehicles files a new row as garaged, but the caller spawns the car: it is out, as on every
+        -- other provider. A garaged row could be taken out a second time, and the car could not be parked.
+        pcall(function() return res:TakeOutOfGarage(cid, plate) end)
+        return true
     end,
 
     ---@param plate string
