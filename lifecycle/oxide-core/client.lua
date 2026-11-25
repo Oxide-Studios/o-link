@@ -11,6 +11,8 @@ end)
 
 AddStateBagChangeHandler('oxide:job', ('player:%s'):format(cache.serverId), function(_, _, value)
     if value then
+        -- The bag holds the new job only once this handler yields; listeners read it with olink.job.Get().
+        Wait(0)
         TriggerEvent('olink:client:jobChanged', {
             name       = value.jobName or 'unemployed',
             label      = value.jobLabel or 'Unemployed',
