@@ -288,7 +288,7 @@ Providers: `qbx_vehicles` (Qbox), `qb-garages` (QBCore) and `esx_vehicleshop` (E
 | `IsOwnedBy(src, plate)` | `src: number, plate: string` | `boolean` | Whether the plate belongs to the calling player |
 | `GetOwnedPlates(src)` | `src: number` | `string[]` | Plates owned by the calling player |
 | `GeneratePlate()` |  | `string` | Generate a unique plate per resource conventions |
-| `RegisterVehicle(charId, model, plate, props?, type?)` | | `boolean` | Insert an owned vehicle row |
+| `RegisterVehicle(charId, model, plate, props?, type?)` | `type?`: a FiveM vehicle type (`automobile`, `bike`, `boat`, `heli`, `plane`...) | `boolean` | Insert an owned vehicle row. Each provider files `type` under its own garage types. |
 | `UnregisterVehicle(plate)` | `plate: string` | `boolean` | Delete an owned vehicle row |
 | `ImpoundVehicle(plate, fee?, lot?)` | | `boolean` | Impound the vehicle |
 | `ReleaseImpound(plate)` | | `boolean` | Release from impound (admin/no-fee) |

@@ -461,6 +461,19 @@ check(veh.RegisterVehicle('AB1234', 'sultan', 'OX9', { color1 = 2 }, 'car') == t
 check(garage.OX9.char_id == 11 and type(garage.OX9.props) == 'string', 'oxide RegisterVehicle stores table props as JSON text')
 check(garage.OX9.state == 0, 'oxide RegisterVehicle leaves the new car out, as the caller spawns it')
 check(veh.RegisterVehicle(11, 'blista', 'OX8', nil, 'car') == true and garage.OX8.props == nil, 'oxide RegisterVehicle without props')
+-- Callers pass a FiveM vehicle type (a dealership's 'automobile'); oxide-vehicles files garage types,
+-- and its four-letter column cut 'automobile' to 'auto', which no garage would park.
+local typed = {
+    { 'automobile', 'car' }, { 'bike', 'car' }, { 'quadbike', 'car' }, { 'amphibious_automobile', 'car' },
+    { 'boat', 'sea' }, { 'submarine', 'sea' }, { 'heli', 'air' }, { 'plane', 'air' }, { 'blimp', 'air' },
+    { 'trailer', 'rig' }, { 'train', 'rig' }, { 'AUTOMOBILE', 'car' },
+    { 'car', 'car' }, { 'sea', 'sea' }, { 'air', 'air' }, { 'rig', 'rig' }, { nil, 'car' }, { 'hovercraft', 'car' },
+}
+for i, case in ipairs(typed) do
+    local plate = 'OXT' .. i
+    check(veh.RegisterVehicle(11, 'sheava', plate, nil, case[1]) == true and garage[plate].vehicle_type == case[2],
+        ('oxide RegisterVehicle files %s as %s'):format(tostring(case[1]), case[2]))
+end
 
 -- Installed but stopped, or an older oxide-vehicles without the exports.
 Load({ ['oxide-vehicles'] = 'stopped' }, { OX_FILE })

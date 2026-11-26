@@ -23,6 +23,23 @@ local function NormalizePlate(plate)
     return plate and tostring(plate):match('^%s*(.-)%s*$') or nil
 end
 
+-- oxide-vehicles files each vehicle under the garage type that may park it. Callers pass a FiveM
+-- vehicle type, which its VARCHAR(4) column would cut short ('automobile' to 'auto').
+local GARAGE_TYPES = { car = 'car', sea = 'sea', air = 'air', rig = 'rig' }
+local FIVEM_TYPES = {
+    automobile = 'car', bike = 'car', quadbike = 'car', amphibious_automobile = 'car', amphibious_quadbike = 'car',
+    boat = 'sea', submarine = 'sea',
+    heli = 'air', plane = 'air', blimp = 'air',
+    trailer = 'rig', train = 'rig',
+}
+
+---@param vehicleType string|nil
+---@return string
+local function GarageType(vehicleType)
+    local key = type(vehicleType) == 'string' and vehicleType:lower() or nil
+    return key and (GARAGE_TYPES[key] or FIVEM_TYPES[key]) or 'car'
+end
+
 olink._register('vehicles', {
     ---@return string
     GetResourceName = function() return RESOURCE end,
@@ -119,7 +136,7 @@ olink._register('vehicles', {
     ---@param model string
     ---@param plate string
     ---@param props table|nil
-    ---@param vehicleType string|nil
+    ---@param vehicleType string|nil a FiveM vehicle type ('automobile', 'bike', 'boat', 'heli', ...)
     ---@return boolean
     RegisterVehicle = function(charId, model, plate, props, vehicleType)
         if not isStarted() then return false end
@@ -127,7 +144,8 @@ olink._register('vehicles', {
         if not cid then return false end
         -- owned_vehicles.props is JSON text; oxmysql would spread a table into columns.
         if type(props) == 'table' then props = json.encode(props) end
-        local ok, result = pcall(function() return res:RegisterVehicle(cid, model, plate, props, vehicleType) end)
+        local garageType = GarageType(vehicleType)
+        local ok, result = pcall(function() return res:RegisterVehicle(cid, model, plate, props, garageType) end)
         if not ok or result == nil or result == false then return false end
         -- oxide-vehicles files a new row as garaged, but the caller spawns the car: it is out, as on every
         -- other provider. A garaged row could be taken out a second time, and the car could not be parked.
