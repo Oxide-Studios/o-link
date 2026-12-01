@@ -112,9 +112,10 @@ olink._register('vehicles', {
     GetFlags = function(plate, ctx)
         ctx = type(ctx) == 'table' and ctx or {}
         local check, netId = CHECKS[ctx.check] and ctx.check or 'search', tonumber(ctx.netId)
-        plate = normalizePlate(plate)
+        local raw = plate
+        plate = normalizePlate(raw)
         if not plate then
-            if check ~= 'vin' or not netId or (type(plate) == 'string' and #plate > 16) then return {} end
+            if check ~= 'vin' or not netId or (type(raw) == 'string' and raw:find('%S')) then return {} end
             plate = ''
         end
         local out = {}

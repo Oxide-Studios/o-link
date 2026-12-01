@@ -87,6 +87,16 @@ check('a VIN check on a car showing no plate asks with an empty plate', (functio
     local last = seen[#seen]
     return #seen == before + 1 and last.plate == '' and last.ctx.netId == 77 and last.ctx.check == 'vin'
 end)())
+check('a VIN check at a car with a 17-character value answers no flags and asks nobody', (function()
+    local before = #seen
+    local flags = vehicles.GetFlags(string.rep('V', 17), { check = 'vin', netId = 77 })
+    return #seen == before and type(flags) == 'table' and next(flags) == nil
+end)())
+check('a plate check at a car with a 17-character value answers no flags and asks nobody', (function()
+    local before = #seen
+    local flags = vehicles.GetFlags(string.rep('P', 17), { check = 'plate', netId = 77 })
+    return #seen == before and type(flags) == 'table' and next(flags) == nil
+end)())
 check('a plate check or search with no plate, or a VIN check with no car, asks nobody', (function()
     local before = #seen
     vehicles.GetFlags('', { check = 'plate', netId = 77 })
