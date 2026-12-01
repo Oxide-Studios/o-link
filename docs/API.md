@@ -316,7 +316,7 @@ What other resources know about a plate or a car that no vehicles provider recor
 - `ctx.check` is `'search'` (a records search, the default), `'plate'` or `'vin'` (an officer at the car; `ctx.netId` is the car). `ctx.src` is the asking player, when there is one. Nothing else in `ctx` is passed on.
 - A flag is `{ type, label, severity?, plate? }`: `type` up to 32 characters, `label` up to 160 (the text an officer reads), `severity` `'info'`, `'warning'` (the default) or `'danger'`, `plate` a related plate (the car's own plate behind a swapped one). `GetFlags` adds `source`, the resource that answered. Entries with no `type` or `label` are skipped, and one source gives at most 10.
 - A source is called synchronously from the asking resource's call, so answer from memory: no database waits. A source that raises is skipped.
-- Arrived after 1.15.0; an older o-link has no `GetFlags`, so check the field is there before calling it.
+- Arrived in 1.15.0; an older o-link has no `GetFlags`, so check the field is there before calling it.
 
 ```lua
 -- The resource that knows (server)
