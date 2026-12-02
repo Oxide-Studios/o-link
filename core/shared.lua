@@ -380,6 +380,26 @@ function olink._isCallable(value)
     return type(mt) == 'table' and rawget(mt, '__call') ~= nil
 end
 
+---The resource a SafeCall error names: its `resource` argument, else the resource that called
+---SafeCall. Call it when SafeCall starts, not inside the error handler.
+---@param resource any
+---@return string
+function olink._safeCallResource(resource)
+    if type(resource) == 'string' and resource ~= '' then return resource end
+    return GetInvokingResource() or 'unknown'
+end
+
+---The message SafeCall captures for `err`. A function from another resource that fails reaches the
+---handler as nil, because FiveM prints its error in that resource's console and passes nothing back.
+---@param err any
+---@param resource string
+---@return string
+function olink._safeCallMessage(err, resource)
+    if err ~= nil then return tostring(err) end
+    return ("A function passed to SafeCall from %s failed. Its error is in that resource's own console (F8 on the client).")
+        :format(resource)
+end
+
 ---Whether item metadata `have` carries every key of `want` with the same value. Table values
 ---compare the same way, and keys only in `have` are ignored, since inventories add their own
 ---(quality, serial). A `want` that is not a table or has no keys matches anything.

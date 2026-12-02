@@ -79,6 +79,7 @@ olink._register('logger', {
     ---@param category? string
     SafeCall = function(fn, resource, category)
         if not olink._isCallable(fn) then return nil end
+        local caller = olink._safeCallResource(resource)
         if not isStarted() then
             -- Adapter-side fallback so consumers calling SafeCall during
             -- the boot window still get xpcall semantics.
@@ -90,7 +91,8 @@ olink._register('logger', {
         -- rather than passing the function on to oxide-logger.
         local function handler(err)
             local tb = debug.traceback(tostring(err), 2)
-            pcall(function() res:CaptureError(resource or 'unknown', tostring(err), tb, nil) end)
+            local message = olink._safeCallMessage(err, caller)
+            pcall(function() res:CaptureError(resource or 'unknown', message, tb, nil) end)
             return tb
         end
         local ok, result = xpcall(fn, handler)
