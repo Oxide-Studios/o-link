@@ -496,7 +496,7 @@ local at = olink.placement.GhostObject({
 
 #### Free camera
 
-`StartFreecam` flies a scripted camera for in-world editors: the mouse looks, W, A, S and D fly along the view, SHIFT flies up and CTRL down, and the scroll wheel sets the speed (0.1 to 10, default 1) unless a hand-mode builder is using it to turn. The player's ped travels a metre under the camera so the world streams where it flies, frozen, without collision and hidden on this screen only. While any NUI page has focus the camera holds still, so a caller's own page can take the mouse and give it back. It keeps flying through builders, so the admin flies while holding something, and every hand-mode builder aims from it; builders not in hand mode still aim from the gameplay camera. It lands when o-link stops or the resource that started it stops.
+`StartFreecam` flies a scripted camera for in-world editors: the mouse looks, W, A, S and D fly along the view, SHIFT flies up and CTRL down, and the scroll wheel sets the speed (0.1 to 10, default 1) unless a hand-mode builder is using it to turn. The player's ped travels a metre under the camera so the world streams where it flies, frozen, without collision and hidden on this screen only. While any NUI page has focus the camera holds still, so a caller's own page can take the mouse and give it back. It keeps flying through builders, so the admin flies while holding something, and every hand-mode builder aims from it; builders not in hand mode still aim from the gameplay camera. A hand-mode builder that ends, by a confirm or a cancel, leaves the free camera flying, and the caller lands it with `StopFreecam`. It lands when o-link stops or the resource that started it stops.
 
 ```lua
 olink.placement.StartFreecam({ x = 0.0, y = 0.0, z = 80.0, rx = -30.0, rz = 90.0 })
@@ -1175,7 +1175,7 @@ Provided by `oxide-logger` when installed, otherwise routed through `ox_lib`. Th
 | `Fatal(resource, category, message, data?)` | | `boolean` | Fatal-level log |
 | `Event(resource, category, eventName, data?)` | | `boolean` | Structured Info-level event log |
 | `CaptureError(resource, errorMessage, traceback?, source?)` | | `boolean` | Push an error into the diag ring buffer |
-| `SafeCall(fn, resource, category?)` | | `any` | xpcall wrapper that captures errors |
+| `SafeCall(fn, resource, category?)` | | `any` | xpcall wrapper that captures errors and returns `fn`'s result, or `nil` when it errors. Functions from other resources work: they arrive as callable tables, and SafeCall runs them like Lua functions |
 | `SetLevel(resource, level)` | `level: 'trace'\|'debug'\|'info'\|'warn'\|'error'\|'fatal'` | `boolean` | Override the per-resource level at runtime |
 | `GetLevel(resource)` | | `string` | Current level for the resource |
 | `GetRecentErrors(limit?)` | `limit: number` (default 50) | `table[]\|nil` | Recent captured errors from the ring buffer; `nil` when no provider supplies one. Used by `/oxide:diag` |
@@ -1183,7 +1183,7 @@ Provided by `oxide-logger` when installed, otherwise routed through `ox_lib`. Th
 ### Client
 Same surface as server minus `SetLevel`/`GetLevel`/`GetRecentErrors` (level control is server-only — the server owns the sink configuration). Client log calls forward to the server for sink dispatch; only `SafeCall` and the local error ring buffer run client-side.
 
-Categories are free-form strings; the Discord sink uses them to choose a webhook URL via `Config.Discord.Webhooks[category]` with fallback to `default`.
+Categories are free-form strings; the Discord sink uses them to choose a webhook URL via `Config.Discord.Webhooks[category]` with fallback to `default`. Captured errors (`SafeCall`, `CaptureError`) log under category `error`, which goes to `Webhooks.errors` when it holds a URL; a `Webhooks.error` key takes precedence.
 
 ## Lifecycle events
 

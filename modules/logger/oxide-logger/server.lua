@@ -78,18 +78,16 @@ olink._register('logger', {
     ---@param resource string
     ---@param category? string
     SafeCall = function(fn, resource, category)
+        if not olink._isCallable(fn) then return nil end
         if not isStarted() then
             -- Adapter-side fallback so consumers calling SafeCall during
             -- the boot window still get xpcall semantics.
-            if type(fn) ~= 'function' then return nil end
             local ok, result = pcall(fn)
             if ok then return result end
             return nil
         end
-        -- Function values can't be marshalled across resource boundaries via
-        -- exports, so we run xpcall locally and hand any error back to the
-        -- logger via CaptureError.
-        if type(fn) ~= 'function' then return nil end
+        -- Run xpcall here and hand any error to the logger via CaptureError
+        -- rather than passing the function on to oxide-logger.
         local function handler(err)
             local tb = debug.traceback(tostring(err), 2)
             pcall(function() res:CaptureError(resource or 'unknown', tostring(err), tb, nil) end)

@@ -367,6 +367,19 @@ function olink._stripExt(item)
     return item:gsub('%.png$', ''):gsub('%.webp$', '')
 end
 
+---Whether `value` can be called: a Lua function, or a table with a `__call` metamethod. A function
+---from another resource arrives as such a table (a funcref), which also errors when indexed, so the
+---check reads only its metatable.
+---@param value any
+---@return boolean
+function olink._isCallable(value)
+    local kind = type(value)
+    if kind == 'function' then return true end
+    if kind ~= 'table' then return false end
+    local mt = getmetatable(value)
+    return type(mt) == 'table' and rawget(mt, '__call') ~= nil
+end
+
 ---Whether item metadata `have` carries every key of `want` with the same value. Table values
 ---compare the same way, and keys only in `have` are ignored, since inventories add their own
 ---(quality, serial). A `want` that is not a table or has no keys matches anything.

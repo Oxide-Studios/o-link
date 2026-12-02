@@ -382,5 +382,5 @@ stub('logger', {
     Fatal = false,
     Event = false,
     CaptureError = false,
-    SafeCall = function(fn) if type(fn) == 'function' then local ok, r = pcall(fn) return ok and r or nil end end,
+    SafeCall = function(fn) if olink._isCallable(fn) then local ok, r = pcall(fn) return ok and r or nil end end,
 })

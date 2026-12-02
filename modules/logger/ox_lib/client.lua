@@ -47,7 +47,7 @@ olink._register('logger', {
     end,
 
     SafeCall = function(fn, resource, category)
-        if type(fn) ~= 'function' then return nil end
+        if not olink._isCallable(fn) then return nil end
         local ok, result = xpcall(fn, function(err)
             local tb = debug.traceback(tostring(err), 2)
             emit(Levels.error, resource or 'unknown', category or 'error', tostring(err),

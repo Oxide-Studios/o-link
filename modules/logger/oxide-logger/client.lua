@@ -62,7 +62,7 @@ olink._register('logger', {
     end,
 
     SafeCall = function(fn, resource, category)
-        if type(fn) ~= 'function' then return nil end
+        if not olink._isCallable(fn) then return nil end
         if not isStarted() then
             local ok, result = pcall(fn)
             if ok then return result end
