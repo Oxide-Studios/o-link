@@ -1174,16 +1174,16 @@ Provided by `oxide-logger` when installed, otherwise routed through `ox_lib`. Th
 | `Error(resource, category, message, data?)` | | `boolean` | Error-level log |
 | `Fatal(resource, category, message, data?)` | | `boolean` | Fatal-level log |
 | `Event(resource, category, eventName, data?)` | | `boolean` | Structured Info-level event log |
-| `CaptureError(resource, errorMessage, traceback?, source?)` | | `boolean` | Push an error into the diag ring buffer |
-| `SafeCall(fn, resource, category?)` | | `any` | xpcall wrapper that captures errors and returns `fn`'s result, or `nil` when it errors. Functions from other resources work: they arrive as callable tables, and SafeCall runs them like Lua functions |
+| `CaptureError(resource, errorMessage, traceback?, source?)` | | `boolean` | Record an error. With oxide-logger it goes into the ring buffer `/oxide:diag` reads and, while its `LogOnCapture` is on, logs at fatal level under category `error`; with ox_lib it logs at error level under category `error` |
+| `SafeCall(fn, resource, category?)` | | `any` | xpcall wrapper that captures errors and returns `fn`'s result, or `nil` when it errors. Functions from other resources work: they arrive as callable tables, and SafeCall runs them like Lua functions (from 1.15.0; an older o-link returns `nil` without running them). When such a function fails, FiveM prints its error in that resource's own console and gives SafeCall no message, so the captured error reads `A function passed to SafeCall from <resource> failed. Its error is in that resource's own console (F8 on the client).` |
 | `SetLevel(resource, level)` | `level: 'trace'\|'debug'\|'info'\|'warn'\|'error'\|'fatal'` | `boolean` | Override the per-resource level at runtime |
 | `GetLevel(resource)` | | `string` | Current level for the resource |
 | `GetRecentErrors(limit?)` | `limit: number` (default 50) | `table[]\|nil` | Recent captured errors from the ring buffer; `nil` when no provider supplies one. Used by `/oxide:diag` |
 
 ### Client
-Same surface as server minus `SetLevel`/`GetLevel`/`GetRecentErrors` (level control is server-only — the server owns the sink configuration). Client log calls forward to the server for sink dispatch; only `SafeCall` and the local error ring buffer run client-side.
+Same surface as server minus `SetLevel`/`GetLevel`/`GetRecentErrors` (level control is server-only — the server owns the sink configuration). Client log calls forward to the server for sink dispatch; only `SafeCall` and the local error ring buffer run client-side. With oxide-logger, errors captured on the client (`SafeCall`, `CaptureError`) reach the server's sinks and error history from oxide-logger 1.1.1; 1.1.0 loses them on the client.
 
-Categories are free-form strings; the Discord sink uses them to choose a webhook URL via `Config.Discord.Webhooks[category]` with fallback to `default`. Captured errors (`SafeCall`, `CaptureError`) log under category `error`, which goes to `Webhooks.errors` when it holds a URL; a `Webhooks.error` key takes precedence.
+Categories are free-form strings. oxide-logger's Discord sink uses them to choose a webhook URL via `Config.Discord.Webhooks[category]`, falling back to `default` when the category has no key (a key set to `''` turns that category off). With oxide-logger, captured errors (`SafeCall`, `CaptureError`) log under category `error` whatever category `SafeCall` is given. A `Webhooks.error` key, if present, takes precedence. Without one, oxide-logger 1.1.1 sends them to `Webhooks.errors` when it holds a URL, else to `default`; oxide-logger 1.1.0 sends them to `default`.
 
 ## Lifecycle events
 
