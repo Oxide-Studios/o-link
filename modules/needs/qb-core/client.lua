@@ -47,14 +47,25 @@ olink._register('needs', {
     end,
 }, 'qb-core')
 
--- qb-core's decay loop and qb-smallresources consumables send the new values directly; current
--- qb-core pushes metadata edits as a single field, older builds resend the whole PlayerData.
+-- qb-core's decay loop and qb-smallresources consumables send the new values directly.
 RegisterNetEvent('hud:client:UpdateNeeds', function(hunger, thirst)
     Update({ hunger = hunger, thirst = thirst })
 end)
 
 RegisterNetEvent('hud:client:UpdateStress', function(stress)
     Update({ stress = stress })
+end)
+
+-- Current qb-core sends every push as `QBCore:Client:OnPlayerUpdated`, and relays a full ('all')
+-- push locally as SetPlayerData too; Update skips values it already reported, so that fires once.
+-- Older builds send `UpdatePlayerDataField`, or the whole PlayerData through SetPlayerData.
+RegisterNetEvent('QBCore:Client:OnPlayerUpdated', function(key, value)
+    if type(value) ~= 'table' then return end
+    if key == 'metadata' then
+        Update(value)
+    elseif key == 'all' and type(value.metadata) == 'table' then
+        Update(value.metadata)
+    end
 end)
 
 RegisterNetEvent('QBCore:Player:UpdatePlayerDataField', function(key, value)

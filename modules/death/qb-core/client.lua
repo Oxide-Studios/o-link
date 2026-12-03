@@ -73,7 +73,17 @@ local function onMetadata(meta)
     transitionTo(newState)
 end
 
--- Current qb-core pushes metadata edits as a single field; older builds resend the whole PlayerData.
+-- Current qb-core sends every push as `QBCore:Client:OnPlayerUpdated`, and relays a full ('all')
+-- push locally as SetPlayerData too; transitionTo skips an unchanged state, so that fires once.
+-- Older builds send `UpdatePlayerDataField`, or the whole PlayerData through SetPlayerData.
+RegisterNetEvent('QBCore:Client:OnPlayerUpdated', function(key, value)
+    if key == 'metadata' then
+        onMetadata(value)
+    elseif key == 'all' then
+        onMetadata(type(value) == 'table' and value.metadata or nil)
+    end
+end)
+
 RegisterNetEvent('QBCore:Player:UpdatePlayerDataField', function(key, value)
     if key == 'metadata' then onMetadata(value) end
 end)

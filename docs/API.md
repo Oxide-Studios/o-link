@@ -167,7 +167,7 @@ The client adapter bridges the framework's native "show character selection" tri
 |-------|------|------|-------------|
 | `olink:client:moneyChanged` | client | `(accountType, balance)` | A local balance moved. `accountType` is `'cash'` or `'bank'` (ESX `money` is reported as `'cash'`), or the framework's name for any other account it reports. Only accounts that changed fire; the first update after a character loads reports every account |
 
-Sources: QB and QBX read `PlayerData.money` (QB `QBCore:Player:UpdatePlayerDataField` and `SetPlayerData`, QBX `SetPlayerData`), ESX reads `PlayerData.accounts` (`esx:setAccountMoney`, `esx:playerLoaded`).
+Sources: QB and QBX read `PlayerData.money` (QB `QBCore:Client:OnPlayerUpdated` on current qb-core, `QBCore:Player:UpdatePlayerDataField` and `SetPlayerData` on older builds; QBX `SetPlayerData`), ESX reads `PlayerData.accounts` (`esx:setAccountMoney`, `esx:playerLoaded`).
 
 ## Module: needs (server + client)
 
@@ -191,7 +191,7 @@ Hunger, thirst and stress on a 0-100 scale. Stock ESX (`esx_status`) has no stre
 |-------|------|------|-------------|
 | `olink:client:needsChanged` | client | `(needs)` | Any need moved. `needs` is the full `{ hunger?, thirst?, stress? }` snapshot after the change |
 
-Sources: QB reads `PlayerData.metadata` (`hud:client:UpdateNeeds` / `UpdateStress`, `QBCore:Player:UpdatePlayerDataField`, `SetPlayerData`), QBX reads the `hunger` / `thirst` / `stress` player bags, ESX normalizes `esx_status:onTick` (about once a second).
+Sources: QB reads `PlayerData.metadata` (`hud:client:UpdateNeeds` / `UpdateStress`, `QBCore:Client:OnPlayerUpdated` on current qb-core, `QBCore:Player:UpdatePlayerDataField` and `SetPlayerData` on older builds), QBX reads the `hunger` / `thirst` / `stress` player bags, ESX normalizes `esx_status:onTick` (about once a second).
 
 ## Module: license (server only)
 
@@ -1242,6 +1242,6 @@ data = {
 ### Per-framework caveats
 
 - **ESX (`es_extended`)** — no native downed/laststand concept; `playerDowned` never fires. Death payload includes `attacker`, `weapon`, `cause`, `coords` from `esx:onPlayerDeath`. `playerRespawned` is not emitted (ESX does not distinguish revive from respawn).
-- **QB-Core (`qb-core`)** — payloads are empty `{}` on death/downed/revive transitions because `hospital:server:SetDeathStatus` and `hospital:server:SetLaststandStatus` carry no killer info. Source-of-truth is metadata `isdead` / `inlaststand` (no statebag); the client relay reads it from `QBCore:Player:UpdatePlayerDataField` (current qb-core) and `QBCore:Player:SetPlayerData` (older builds). The server relay hears `hospital:server:SetDeathStatus` / `SetLaststandStatus` only as a cue: it never trusts their argument, reads the sender's own metadata once the event's handlers have run, and accepts at most 20 of them per player in 10 seconds. On both sides, `alive` after `downed` is relayed half a second late, so a bleed-out (last stand cleared, then `isdead` set) goes straight from `downed` to `dead`. `playerRespawned` is not emitted.
+- **QB-Core (`qb-core`)** — payloads are empty `{}` on death/downed/revive transitions because `hospital:server:SetDeathStatus` and `hospital:server:SetLaststandStatus` carry no killer info. Source-of-truth is metadata `isdead` / `inlaststand` (no statebag); the client relay reads it from `QBCore:Client:OnPlayerUpdated` (current qb-core) and from `QBCore:Player:UpdatePlayerDataField` and `QBCore:Player:SetPlayerData` (older builds). The server relay hears `hospital:server:SetDeathStatus` / `SetLaststandStatus` only as a cue: it never trusts their argument, reads the sender's own metadata once the event's handlers have run, and accepts at most 20 of them per player in 10 seconds. On both sides, `alive` after `downed` is relayed half a second late, so a bleed-out (last stand cleared, then `isdead` set) goes straight from `downed` to `dead`. `playerRespawned` is not emitted.
 - **QBX (`qbx_core`)** — death/downed payloads include `attacker` and `weapon`. `playerRespawned` is not emitted (qbx_medical reports respawn as a revive).
 - **`_default` fallback** — when no supported framework or medical resource is detected, a 500ms client poll on `IsPedDeadOrDying` emits `playerDied` / `playerRevived` only (no downed, no payload).

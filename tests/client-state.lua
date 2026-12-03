@@ -69,6 +69,12 @@ local function Emitted(name)
     for _, e in ipairs(emitted) do if e.name == name then out[#out + 1] = e.args end end
     return out
 end
+-- A push from current qb-core: its own client handler (qb-core starts first) relays a full ('all')
+-- push locally as SetPlayerData before o-link's OnPlayerUpdated handler runs.
+local function QbPush(key, value)
+    if key == 'all' then TriggerEvent('QBCore:Player:SetPlayerData', value) end
+    Net('QBCore:Client:OnPlayerUpdated', key, value)
+end
 
 exportsByResource['qb-core'] = {
     GetCoreObject = function()
@@ -152,6 +158,15 @@ Net('QBCore:Player:UpdatePlayerDataField', 'money', { cash = 1 })
 Net('QBCore:Player:SetPlayerData', { metadata = { hunger = 10, thirst = 40, stress = 12 } })
 changes = Emitted('olink:client:needsChanged')
 assert(#changes == 4 and changes[4][1].hunger == 10, 'older cores relay through SetPlayerData')
+QbPush('metadata', { hunger = 9, thirst = 40, stress = 12 })
+changes = Emitted('olink:client:needsChanged')
+assert(#changes == 5 and changes[5][1].hunger == 9, 'OnPlayerUpdated relays a metadata field')
+QbPush('money', { cash = 2 })
+QbPush('metadata', { hunger = 9, thirst = 40, stress = 12 })
+assert(#Emitted('olink:client:needsChanged') == 5, 'OnPlayerUpdated ignores other fields and unchanged metadata')
+QbPush('all', { money = { cash = 2 }, metadata = { hunger = 9, thirst = 30, stress = 12 } })
+changes = Emitted('olink:client:needsChanged')
+assert(#changes == 6 and changes[6][1].thirst == 30, 'a full push relays once, although it also arrives as SetPlayerData')
 
 Needs({ ['qb-core'] = 'started', qbx_core = 'started' })
 assert(olink.needs.GetResourceName() == 'qbx_core', 'qb-core steps aside for qbx_core')
@@ -227,6 +242,15 @@ assert(#moved == 4 and moved[4][1] == 'cash' and moved[4][2] == 90, 'only the ac
 Net('QBCore:Player:SetPlayerData', { money = { cash = 90, bank = 4000, crypto = 0 } })
 moved = Emitted('olink:client:moneyChanged')
 assert(#moved == 5 and moved[5][1] == 'bank' and moved[5][2] == 4000, 'older cores relay through SetPlayerData')
+QbPush('money', { cash = 80, bank = 4000, crypto = 0 })
+moved = Emitted('olink:client:moneyChanged')
+assert(#moved == 6 and moved[6][1] == 'cash' and moved[6][2] == 80, 'OnPlayerUpdated relays a money field')
+QbPush('metadata', { hunger = 1 })
+QbPush('money', { cash = 80, bank = 4000, crypto = 0 })
+assert(#Emitted('olink:client:moneyChanged') == 6, 'OnPlayerUpdated ignores other fields and unchanged balances')
+QbPush('all', { money = { cash = 80, bank = 3500, crypto = 0 }, metadata = { hunger = 1 } })
+moved = Emitted('olink:client:moneyChanged')
+assert(#moved == 7 and moved[7][1] == 'bank' and moved[7][2] == 3500, 'a full push relays once, although it also arrives as SetPlayerData')
 Money({ ['qb-core'] = 'started', qbx_core = 'started' })
 assert(olink.money.GetResourceName() == 'qbx_core', 'qb-core steps aside for qbx_core')
 
@@ -399,6 +423,24 @@ assert(#Emitted('olink:client:playerDeathStateChanged') == 1, 'alive after downe
 RunTimers()
 deaths = Emitted('olink:client:playerDeathStateChanged')
 assert(#deaths == 2 and deaths[2][1] == 'alive' and deaths[2][2] == 'downed', 'a revive from downed relays')
+
+-- Current qb-core: OnPlayerUpdated for a metadata field and for a full push.
+Load({ ['qb-core'] = 'started' }, { 'modules/death/qb-core/client.lua' })
+QbPush('metadata', { inlaststand = true, isdead = false })
+QbPush('job', { name = 'police' })
+QbPush('all', { metadata = { inlaststand = false, isdead = true } })
+QbPush('all', { metadata = { inlaststand = false, isdead = false } })
+deaths = Emitted('olink:client:playerDeathStateChanged')
+assert(#deaths == 3 and deaths[1][1] == 'downed' and deaths[2][1] == 'dead' and deaths[3][1] == 'alive', 'OnPlayerUpdated relays field and full pushes')
+assert(#Emitted('olink:client:playerDowned') == 1 and #Emitted('olink:client:playerDied') == 1 and #Emitted('olink:client:playerRevived') == 1, 'each transition fires once, although a full push also arrives as SetPlayerData')
+
+-- A full-push revive from downed settles to one 'alive'.
+Load({ ['qb-core'] = 'started' }, { 'modules/death/qb-core/client.lua' })
+QbPush('metadata', { inlaststand = true, isdead = false })
+QbPush('all', { metadata = { inlaststand = false, isdead = false } })
+RunTimers()
+deaths = Emitted('olink:client:playerDeathStateChanged')
+assert(#deaths == 2 and deaths[2][1] == 'alive' and #Emitted('olink:client:playerRevived') == 1, 'a full-push revive from downed relays once')
 
 print = rawprint
 print('Client state passed: needs, money, seatbelt, voice providers and the qb-core death relay.')
