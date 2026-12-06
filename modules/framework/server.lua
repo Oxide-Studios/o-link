@@ -29,3 +29,20 @@ olink._register('framework', {
         return nil
     end,
 })
+
+if not olink._frameworkIsAdminWrapped and olink.framework and type(olink.framework.IsAdmin) == 'function' then
+    olink._frameworkIsAdminWrapped = true
+    local baseIsAdmin = olink.framework.IsAdmin
+    olink.framework.IsAdmin = function(src)
+        if GetConvar and GetConvar('oxide_dev', 'false') == 'true' then
+            local playerId = tonumber(src)
+            if playerId and playerId > 0 and Player then
+                local ok, bag = pcall(function() return Player(playerId) end)
+                if ok and bag and bag.state and bag.state.oxide_dev_non_admin == true then
+                    return false
+                end
+            end
+        end
+        return baseIsAdmin(src)
+    end
+end
