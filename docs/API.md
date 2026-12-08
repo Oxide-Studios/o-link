@@ -640,11 +640,11 @@ Ox-style aliases are available under `olink.radial`: `RegisterRadial`,
 | `SetEngineOn(vehicle, on)` | `vehicle: number, on: boolean` | `boolean` | Start or stop the engine as the key resource's engine key would. `false` when the start was refused |
 
 Most key resources keep no engine state, so `SetEngineOn` is the game's own `SetVehicleEngineOn`.
-oxide-vehicles holds a car's engine off until its engine key is pressed, so its adapter calls
-oxide-vehicles' `SetEngineOn` export instead, which refuses a start (`false`) without the car's key
-or a hotwire, or with a dead engine. Keys from `Give` reach the key resource a moment later, and
-some (oxide-vehicles, qbx_vehiclekeys) hold the engine off until then: after giving keys, call again
-until the engine runs.
+Some key resources hold a car's engine off until their own engine key is pressed. Their adapter calls
+the key resource's own engine start instead, which can refuse a start (`false`), for example without
+the car's key or a hotwire, or with a dead engine. Keys from `Give` reach the key resource a moment
+later, and some (such as qbx_vehiclekeys) hold the engine off until then: after giving keys, call
+again until the engine runs.
 
 ## Module: seatbelt (client only)
 
