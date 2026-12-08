@@ -75,6 +75,16 @@ stub('vehiclekey', {
     GetResourceName = 'none',
 })
 
+-- The game's own engine switch, for every key resource that keeps no engine state of its own. An
+-- adapter whose resource does (oxide-vehicles) replaces it.
+olink._registerDefault('vehiclekey', {
+    SetEngineOn = function(vehicle, on)
+        if not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) then return false end
+        SetVehicleEngineOn(vehicle, on == true, false, true)
+        return true
+    end,
+})
+
 stub('fuel', {
     'GetFuel', 'GetResourceName', 'SetFuel',
 }, {

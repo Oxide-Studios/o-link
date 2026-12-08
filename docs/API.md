@@ -637,6 +637,14 @@ Ox-style aliases are available under `olink.radial`: `RegisterRadial`,
 | `Remove(vehicle, plate?)` | `vehicle: number, plate?: string` | `nil` | Remove keys from the local player |
 | `GiveKeys(vehicle, plate?)` | | `nil` | Alias for `Give` |
 | `RemoveKeys(vehicle, plate?)` | | `nil` | Alias for `Remove` |
+| `SetEngineOn(vehicle, on)` | `vehicle: number, on: boolean` | `boolean` | Start or stop the engine as the key resource's engine key would. `false` when the start was refused |
+
+Most key resources keep no engine state, so `SetEngineOn` is the game's own `SetVehicleEngineOn`.
+oxide-vehicles holds a car's engine off until its engine key is pressed, so its adapter calls
+oxide-vehicles' `SetEngineOn` export instead, which refuses a start (`false`) without the car's key
+or a hotwire, or with a dead engine. Keys from `Give` reach the key resource a moment later, and
+some (oxide-vehicles, qbx_vehiclekeys) hold the engine off until then: after giving keys, call again
+until the engine runs.
 
 ## Module: seatbelt (client only)
 

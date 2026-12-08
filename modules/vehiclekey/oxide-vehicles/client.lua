@@ -38,4 +38,19 @@ olink._register('vehiclekey', {
         if not plate or plate == '' then return end
         TriggerServerEvent('oxide:vehicles:bridgeRemoveKeys', plate)
     end,
+
+    -- oxide-vehicles holds a car's engine off until its engine key, so the game's own switch is undone
+    -- the next frame. Its export starts the engine only for a player with the key or a hotwire.
+    ---@param vehicle number Entity handle
+    ---@param on boolean
+    ---@return boolean set false when oxide-vehicles refused the start
+    SetEngineOn = function(vehicle, on)
+        if not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) then return false end
+        if not isStarted() then
+            SetVehicleEngineOn(vehicle, on == true, false, true)
+            return true
+        end
+        local ok, set = pcall(function() return exports[RESOURCE]:SetEngineOn(vehicle, on == true) end)
+        return ok and set == true
+    end,
 }, RESOURCE)
